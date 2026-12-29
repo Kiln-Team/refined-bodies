@@ -14,7 +14,7 @@ internal sealed class OldFigures
     private readonly FigureBook _now;
     private readonly (FigureBook Book, int[][] Refined)[] _old;
 
-    public static OldFigures Embedded { get; } = new(FigureBook.Embedded, FigureBook.Text("old-figures.json"));
+    public static OldFigures Embedded { get; } = new(FigureBook.Embedded, OwnFiles.Text("old-figures.json"));
 
     public OldFigures(FigureBook now, string json)
     {
@@ -24,7 +24,7 @@ internal sealed class OldFigures
         [
             .. file.RootElement.GetProperty("versions").EnumerateObject().Select(v =>
             {
-                var book = new FigureBook(v.Value.GetRawText(), """{ "names": {}, "pages": [], "figures": [] }""");
+                var book = new FigureBook(v.Value.GetRawText(), """{ "pages": [], "figures": [] }""");
                 return (book, new[] { book.Picks[1].Female, book.Picks[1].Male });
             }),
         ];
@@ -40,7 +40,7 @@ internal sealed class OldFigures
         if (shape.Proportions is not { } proportions) return null;
         foreach (var (book, refined) in _old.Skip(known))
         {
-            var mine = book.Parts.SelectMany(p => p.Bones).Select(b => BodyJoints.NameIn(proportions.Bones, b.Bone)).ToHashSet(StringComparer.Ordinal);
+            var mine = book.Parts.Concat(_now.Parts).SelectMany(p => p.Bones).Select(b => BodyJoints.NameIn(proportions.Bones, b.Bone)).ToHashSet(StringComparer.Ordinal);
             var bare = shape with
             {
                 Proportions = proportions with { Bones = proportions.Bones.Where(b => !mine.Contains(b.Key)).ToDictionary(b => b.Key, b => b.Value, StringComparer.Ordinal) },
@@ -52,6 +52,6 @@ internal sealed class OldFigures
     }
 
     private static bool Same(IReadOnlyDictionary<string, BoneSize> a, IReadOnlyDictionary<string, BoneSize>? b) =>
-        a.Count == b?.Count && a.All(x => b.TryGetValue(x.Key, out var y) && Math.Abs(x.Value.Length - y.Length) < Close &&
-            Math.Abs(x.Value.Thickness - y.Thickness) < Close);
+        a.Count == b?.Count && a.All(x => b.TryGetValue(BodyJoints.NameIn(b, x.Key), out var y) &&
+            Math.Abs(x.Value.Length - y.Length) < Close && Math.Abs(x.Value.Thickness - y.Thickness) < Close);
 }

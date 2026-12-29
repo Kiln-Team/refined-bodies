@@ -1,0 +1,4 @@
+{
+  "female": {"game": [59, 608], "refined": [54, 574], "slender": [28, 568], "athletic": [48, 584], "strong": [64, 600], "sturdy": [84, 618]},
+  "male": {"game": [50, 563], "refined": [52, 563], "slender": [25, 537], "athletic": [33, 543], "strong": [52, 562], "sturdy": [69, 582]}
+}

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Offline tests (no game): the slider mathematics, the skinning, the tab's rules with a simulated game, the server's
-       checks, and the mod in Kiln.TestKit. Pictures of what the mod draws go to look/.
+  <!-- Offline tests (no game): the slider mathematics, the tab and its rules with a simulated game, the server's
+       checks, and the mod in Kiln.TestKit. The tab's pages go to look/tab for tools/draw_tab.py.
          dotnet test tests/Offline -c Release
   -->
   <PropertyGroup>
@@ -17,14 +17,14 @@
     <RootNamespace>RefinedBodies.Offline</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Kiln.TestKit" Version="0.2.0-dev.33.42" />
+    <PackageReference Include="Kiln.TestKit" Version="0.2.0-dev.33.43" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit.v3" Version="3.1.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../RefinedBodies.csproj" />
-    <None Include="fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../locales/*.json" Link="locales/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

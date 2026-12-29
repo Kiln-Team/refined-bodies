@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
+using Kiln;
 using Kiln.TestKit;
+using RefinedBodies.Net;
 
 namespace RefinedBodies.Offline;
 
@@ -17,5 +19,59 @@ public sealed class ModTests
         kiln.Step(3);
         kiln.Unload(mod);
         kiln.Step();
+    }
+
+    [Fact]
+    public void A_guest_on_a_host_does_not_get_the_hosts_graphics_and_editor_warnings()
+    {
+        using var kiln = new KilnHarness();
+        kiln.Capabilities.Override("vfx.subsurface", false, "kiln-vfx.dll is off");
+        kiln.Capabilities.Override(CharacterBody.ProportionsCapability, false, "proportions off");
+        EntityId host = new(1), guest = new(2);
+        var strong = Choice.None with { Light = SkinLight.Strong };
+        var lightOn = Choice.None with { Light = SkinLight.On };
+        var lightOff = Choice.None with { Light = SkinLight.Off };
+        var figure = Choice.None with { Figure = true };
+
+        var probedTabs = false;
+        bool NoTabs() { probedTabs = true; return false; }
+
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(guest, strong, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why));
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(guest, figure, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why));
+        Assert.False(probedTabs);
+
+        var hostStrong = RefinedBodiesMod.LocalWarnings(host, strong, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why).ToArray();
+        Assert.Equal([
+            $"It is kept, but not drawn here: {Capabilities.Why("vfx.subsurface")}",
+            "The Figure tab isn't available on this build.",
+            $"It is kept, but not drawn here: {Capabilities.Why(CharacterBody.ProportionsCapability)}",
+        ], hostStrong);
+
+        var hostOn = RefinedBodiesMod.LocalWarnings(host, lightOn, isClient: true, isHosting: true, host, () => true,
+            cap => cap == "vfx.subsurface", Capabilities.Why).ToArray();
+        Assert.Equal([$"It is kept, but not drawn here: {Capabilities.Why("vfx.subsurface")}"], hostOn);
+
+        var hostOff = RefinedBodiesMod.LocalWarnings(host, lightOff, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why).ToArray();
+        Assert.Equal([
+            "The Figure tab isn't available on this build.",
+            $"It is kept, but not drawn here: {Capabilities.Why(CharacterBody.ProportionsCapability)}",
+        ], hostOff);
+
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(host, strong, isClient: true, isHosting: true, host, () => true, _ => false, _ => "unused"));
+    }
+
+    [Fact]
+    public void Local_warnings_stay_silent_when_the_players_pc_is_unknown()
+    {
+        EntityId player = new(1);
+        var strong = Choice.None with { Light = SkinLight.Strong };
+        var probed = false;
+        bool Fail() { probed = true; return true; }
+
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(player, strong, isClient: true, isHosting: true, EntityId.None, () => !Fail(), _ => Fail(), _ => "off"));
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(EntityId.None, strong, isClient: true, isHosting: true, EntityId.None, () => !Fail(), _ => Fail(), _ => "off"));
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(player, strong, isClient: true, isHosting: false, player, () => !Fail(), _ => Fail(), _ => "off"));
+        Assert.Empty(RefinedBodiesMod.LocalWarnings(player, strong, isClient: false, isHosting: false, EntityId.None, () => !Fail(), _ => Fail(), _ => "off"));
+        Assert.False(probed);
     }
 }

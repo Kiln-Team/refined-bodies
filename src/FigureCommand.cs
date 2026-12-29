@@ -6,6 +6,9 @@ using RefinedBodies.Net;
 
 namespace RefinedBodies;
 
+/// <summary>What the character actually wears after /figure runs.</summary>
+internal sealed record WornLook(int[] Values, WornModel Body, WornModel Face, bool FaceFits, IReadOnlyList<SkinLight> Lights);
+
 /// <summary>What /figure means: the words a player typed, turned into slider values and the switches of the models. Pure.</summary>
 internal static class FigureCommand
 {
@@ -25,7 +28,7 @@ internal static class FigureCommand
         if (Is(what, "face") && (Is(number, "on") || Is(number, "off"))) return (null, Choice.None with { NewFace = Is(number, "on") });
         if (Is(what, "skinlight") && Enum.GetNames<SkinLight>().FirstOrDefault(l => Is(number, l)) is { } light)
             return (null, Choice.None with { Light = Enum.Parse<SkinLight>(light) });
-        if (number is null && book.Picks.FirstOrDefault(p => Is(what, p.Name)) is { } pick) return ([.. pick.For(body)], figure);
+        if (number is null && book.Picks.FirstOrDefault(p => Is(what, p.Id) || Is(what, Words.English("figure." + p.Id))) is { } pick) return ([.. pick.For(body)], figure);
         if (book.Find(what) is >= 0 and var part &&
             int.TryParse(number, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) &&
             value is >= FigureBook.Least and <= FigureBook.Most)
@@ -34,30 +37,52 @@ internal static class FigureCommand
             values[part] = value;
             return (values, figure);
         }
-        throw new CommandException("/figure for the refined figure, /figure off for the game's body, /figure body on or off for the new " +
-            "body model, /figure face on or off for the new face, /figure skinlight on, off or strong for the light under the skin, a figure (" +
-            string.Join(", ", book.Picks.Select(p => p.Name.ToLowerInvariant())) + "), or a part with a number from -100 to 100, " +
+        throw new CommandException("/figure for the refined figure, /figure off for the game's body, /figure body on or off for the " +
+            "detailed body, /figure face on or off for the detailed face, /figure skinlight on, off or strong for the light under the skin, a figure (" +
+            string.Join(", ", book.Picks.Select(p => Words.English("figure." + p.Id).ToLowerInvariant())) + "), or a part with a number from -100 to 100, " +
             "such as /figure waist -40. Parts: " + string.Join(", ", book.Parts.Select(p => p.Id)));
     }
 
     private static bool Is(string? typed, string word) => word.Equals(typed, StringComparison.OrdinalIgnoreCase);
 
-    /// <param name="worn">Whether the character wears any of our models: only they have the light the command sets.</param>
-    public static string Describe(FigureBook book, int[]? values, Choice choice, bool faceFits, bool worn = true)
+    public static string Describe(FigureBook book, Choice choice, WornLook after)
     {
         if (choice.Light is { } light)
-            return (light switch
-            {
-                SkinLight.Off => "No light under your skin.",
-                SkinLight.Strong => "Strong light under your skin: softer edges between light and shade.",
-                _ => "Light under your skin, as usual.",
-            }) + (worn ? "" : " It shows on the new body model and the new face, and you wear neither.");
-        if (values is null && choice.NewFace is { } face)
-            return !faceFits ? "Saved. Your face has no new version, so it stays as it is."
-                : face ? "You wear the new version of your face." : "You wear the game's face.";
-        if (values is null) return choice.NewBody == true ? "You wear the new body model." : "You wear the game's body model. Your figure stays.";
-        var set = book.Parts.Select((p, i) => (p.Name, Value: values[i])).Where(p => p.Value != 0).ToArray();
-        return set.Length > 0 ? "Your figure: " + string.Join(", ", set.Select(p => $"{p.Name.ToLowerInvariant()} {p.Value}")) + "."
-            : choice.NewBody == false ? "The game's own body." : "The game's own figure.";
+        {
+            var lights = after.Lights.Distinct().ToArray();
+            if (lights.Length == 0) return LightText(light) + " It shows on the detailed body and the detailed face, and you wear neither.";
+            if (lights.Length == 1) return (lights[0] == light ? "" : "Saved. ") + LightText(lights[0]);
+            return "Saved. Your models use different lights under your skin.";
+        }
+        if (!choice.Figure && choice.NewFace is { } face)
+        {
+            if (after.Face == WornModel.Detailed)
+                return face ? "You wear the detailed version of your face." : "Saved. You wear the detailed version of your face.";
+            if (!after.FaceFits) return "Saved. Your face has no detailed version, so it stays as it is.";
+            if (after.Face == WornModel.Other) return "Saved. You wear another mod's head.";
+            return face ? "Saved. You wear the game's face." : "You wear the game's face.";
+        }
+        if (!choice.Figure && choice.NewBody is { } body)
+        {
+            if (after.Body == WornModel.Detailed)
+                return body ? "You wear the detailed body." : "Saved. You wear the detailed body.";
+            if (after.Body == WornModel.Other) return "Saved. You wear another mod's body.";
+            return body ? "Saved. You wear the game's own body." : "You wear the game's own body. Your figure stays.";
+        }
+        var set = book.Parts.Select((p, i) => (p.Name, Value: after.Values[i])).Where(p => p.Value != 0).ToArray();
+        var reply = set.Length > 0 ? "Your figure: " + string.Join(", ", set.Select(p => $"{p.Name.ToLowerInvariant()} {p.Value}")) + "."
+            : choice.NewBody == false && after.Body == WornModel.Game ? "The game's own body." : "The game's own figure.";
+        if (choice.NewBody == false && after.Body != WornModel.Game)
+            reply += after.Body == WornModel.Detailed ? " You wear the detailed body." : " You wear another mod's body.";
+        if (choice.NewFace == false && (after.Face == WornModel.Detailed || (after.FaceFits && after.Face == WornModel.Other)))
+            reply += after.Face == WornModel.Detailed ? " You wear the detailed version of your face." : " You wear another mod's head.";
+        return reply;
     }
+
+    private static string LightText(SkinLight light) => light switch
+    {
+        SkinLight.Off => "No light under your skin.",
+        SkinLight.Strong => "Strong light under your skin: softer edges between light and shade.",
+        _ => "Light under your skin, as usual.",
+    };
 }

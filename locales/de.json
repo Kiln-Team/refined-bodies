@@ -1,3 +1,25 @@
 {
-  "tab": "Figur"
+  "tab": "Figur",
+  "page": { "figures": "Figuren", "torso": "Rumpf", "arms": "Arme", "head": "Kopf", "legs": "Beine" },
+  "figure": { "game": "Original", "refined": "Refined", "slender": "Schlank", "athletic": "Athletisch", "strong": "Kräftig", "sturdy": "Stämmig" },
+  "part": {
+    "height": "Größe", "shoulders": "Schultern", "chest": "Brust", "waist": "Taille", "hips": "Hüfte",
+    "arms": "Arme", "armLength": "Armlänge", "hands": "Hände",
+    "neck": "Hals", "neckLength": "Halslänge", "head": "Kopf",
+    "thighs": "Schenkel", "calves": "Waden", "feet": "Füße", "legLength": "Beinlänge"
+  },
+  "detail": { "name": "Details", "noFace": "Details (Gesicht hat keine)", "both": "Körper und Gesicht", "body": "Nur Körper", "face": "Nur Gesicht", "none": "Aus" },
+  "back": "Zurück zu {0}",
+  "keep": "Figur behalten",
+  "note": {
+    "unseen": "Die große Figur kann deine Änderungen hier nicht zeigen.",
+    "loading": "Dein Charakter wird noch geladen.",
+    "noMod": "Dieser Server hat Refined Bodies nicht. Deine Figur bleibt hier nicht erhalten.",
+    "notKept": "Nicht behalten: {0}",
+    "refused": "Der Server hat die Änderung abgelehnt.",
+    "otherMod": "Ein anderer Mod hat die Änderung abgelehnt.",
+    "noServer": "Der Server ist nicht erreichbar. Versuch es noch einmal.",
+    "noReply": "Keine Antwort. Öffne diesen Reiter neu und sieh nach.",
+    "noDraft": "Die Figur ließ sich nicht ändern. Versuch es noch einmal."
+  }
 }

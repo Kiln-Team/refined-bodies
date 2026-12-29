@@ -11,14 +11,6 @@ internal static class Look
 
     public static void Save(string name, int width, int height, ReadOnlySpan<byte> rgba)
     {
-        using var file = File.Create(Path.Combine(Folder, name));
-        file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10]);
-        var header = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(header, width);
-        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8;
-        header[9] = 6;
-        Chunk(file, "IHDR", header);
         using var packed = new MemoryStream();
         using (var zlib = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
             for (var y = 0; y < height; y++)
@@ -26,7 +18,21 @@ internal static class Look
                 zlib.WriteByte(0);
                 zlib.Write(rgba.Slice(y * width * 4, width * 4));
             }
-        Chunk(file, "IDAT", packed.ToArray());
+        using var file = File.Create(Path.Combine(Folder, name));
+        Png(file, width, height, colourType: 6, [packed.ToArray()]);
+    }
+
+    /// <param name="packed">The lines, packed; one or more pieces of them.</param>
+    public static void Png(Stream file, int width, int height, byte colourType, IEnumerable<byte[]> packed)
+    {
+        file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10]);
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = colourType;
+        Chunk(file, "IHDR", header);
+        foreach (var piece in packed) Chunk(file, "IDAT", piece);
         Chunk(file, "IEND", []);
     }
 

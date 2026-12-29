@@ -8,7 +8,7 @@ namespace RefinedBodies.Figure;
 /// (the same order as Kiln's: the width, the wide groups, the narrow ones, single bones).</summary>
 internal static class BodyJoints
 {
-    public const int Count = 102;
+    private const int Count = 102;
 
     private static readonly Dictionary<string, int[]> Groups = new(StringComparer.Ordinal)
     {
@@ -30,22 +30,12 @@ internal static class BodyJoints
     }
 
     /// <summary>The name <paramref name="bones"/> already uses for this bone or group: "j3" may be saved as "j3_KneeL", and
-    /// Kiln refuses one bone under two names.</summary>
+    /// a single bone ("j16", "j1_Pelvis") covers a one-joint group ("Neck", "Hips").</summary>
     public static string NameIn(IReadOnlyDictionary<string, BoneSize> bones, string name)
     {
-        if (bones.ContainsKey(name) || IsGroup(name)) return name;
-        var joint = Of(name)[0];
+        if (Of(name) is not [var joint]) return name;
+        if (!IsGroup(name) && bones.ContainsKey(name)) return name;
         return bones.Keys.FirstOrDefault(k => !IsGroup(k) && Of(k) is [var j] && j == joint) ?? name;
-    }
-
-    /// <summary>The size every joint is drawn with.</summary>
-    public static BoneSize[] Sizes(BodyShape shape)
-    {
-        var sizes = new BoneSize[Count];
-        Array.Fill(sizes, new BoneSize());
-        foreach (var (joints, size, _) in Layers(shape))
-            foreach (var joint in joints) sizes[joint] = size;
-        return sizes;
     }
 
     /// <summary>The size this bone or group has without an entry of its own in Bones: from the width, the shape's named

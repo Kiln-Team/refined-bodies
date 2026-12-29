@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 using Kiln;
+using Kiln.TestKit;
+using RefinedBodies.Editor;
 using RefinedBodies.Figure;
 using RefinedBodies.Net;
 
@@ -62,10 +64,10 @@ public sealed class ServerTests
     /// <summary>Every Refined that was ever shipped, with the book it was made by.</summary>
     private static IEnumerable<(FigureBook Book, BodyType Sex, int[] Values)> Old()
     {
-        using var file = System.Text.Json.JsonDocument.Parse(FigureBook.Text("old-figures.json"));
+        using var file = System.Text.Json.JsonDocument.Parse(OwnFiles.Text("old-figures.json"));
         foreach (var v in file.RootElement.GetProperty("versions").EnumerateObject())
         {
-            var book = new FigureBook(v.Value.GetRawText(), """{ "names": {}, "pages": [], "figures": [] }""");
+            var book = new FigureBook(v.Value.GetRawText(), """{ "pages": [], "figures": [] }""");
             yield return (book, BodyType.Female, book.Picks[1].Female);
             yield return (book, BodyType.Male, book.Picks[1].Male);
         }
@@ -99,6 +101,46 @@ public sealed class ServerTests
     }
 
     [Fact]
+    public void Old_refined_under_a_long_bone_name_becomes_todays_unless_edited()
+    {
+        var other = new BodyShape { Height = 1.12f, Proportions = new() { Bones = new Dictionary<string, BoneSize> { ["j17_Head"] = new(1, 1.2f) } } };
+        var start = other with
+        {
+            Proportions = other.Proportions! with
+            {
+                Bones = new Dictionary<string, BoneSize>(other.Proportions.Bones) { ["j3_KneeL"] = new(1, 1.13f), ["j15_Chest"] = new(1, 1.13f) },
+            },
+        };
+        foreach (var (old, sex, values) in Old())
+        {
+            var shape = old.With(start, values);
+            Assert.True(shape.Proportions!.Bones.ContainsKey("j3_KneeL") && shape.Proportions.Bones.ContainsKey("j15_Chest"));
+            _world.Marked.Clear();
+            _world.Current = new() { Body = sex, Shape = shape };
+            _server.Welcome(Player, true);
+            Assert.Equal(Book.With(other, Book.Picks[1].For(sex)), _world.Current.Shape);
+            Assert.Equal(OldFigures.Embedded.Count, _world.Figure(_world.Key));
+
+            var edited = shape with
+            {
+                Proportions = shape.Proportions with
+                {
+                    Bones = new Dictionary<string, BoneSize>(shape.Proportions.Bones)
+                    {
+                        ["j3_KneeL"] = shape.Proportions.Bones["j3_KneeL"] with { Thickness = shape.Proportions.Bones["j3_KneeL"].Thickness + 0.01f },
+                    },
+                },
+            };
+            var writes = _world.Writes;
+            _world.Marked.Clear();
+            _world.Current = new() { Body = sex, Shape = edited };
+            _server.Welcome(Player, true);
+            Assert.Equal(edited, _world.Current.Shape);
+            Assert.Equal(writes, _world.Writes);
+        }
+    }
+
+    [Fact]
     public void One_slider_moved_away_from_an_old_refined_is_the_players_own_figure()
     {
         foreach (var (old, sex, values) in Old())
@@ -112,6 +154,30 @@ public sealed class ServerTests
                     _server.Welcome(Player, true);
                     Assert.Equal(shape, _world.Current.Shape);
                 }
+        Assert.Equal(0, _world.Writes);
+    }
+
+    [Fact]
+    public void A_hand_set_bone_added_since_an_old_refined_stays_on_join()
+    {
+        var custom = new BoneSize(1f, 1.20f);
+        foreach (var (old, _, values) in Old())
+            foreach (var bone in new[] { "j10", "j98", "j99" })
+            {
+                var baseShape = old.With(BodyShape.Normal, values);
+                var bones = new Dictionary<string, BoneSize>(baseShape.Proportions!.Bones, StringComparer.Ordinal) { [bone] = custom };
+                var shape = baseShape with { Proportions = baseShape.Proportions with { Bones = bones } };
+                foreach (var now in new[] { BodyType.Female, BodyType.Male })
+                    foreach (var known in new int?[] { 0, null })
+                    {
+                        _world.Marked.Clear();
+                        if (known is { } k) _world.Marked[_world.Key] = k;
+                        _world.Current = new() { Body = now, Shape = shape };
+                        _server.Welcome(Player, true);
+                        Assert.Equal(shape, _world.Current.Shape);
+                        Assert.Equal(known, _world.Figure(_world.Key));
+                    }
+            }
         Assert.Equal(0, _world.Writes);
     }
 
@@ -176,6 +242,50 @@ public sealed class ServerTests
     }
 
     [Fact]
+    public void A_sex_change_at_the_barber_keeps_a_hand_edited_bone_even_when_the_sliders_still_match()
+    {
+        var female = Book.With(BodyShape.Normal, Book.Picks[1].Female);
+        var male = Book.With(BodyShape.Normal, Book.Picks[1].Male);
+        BodyShape Edit(BodyShape shape, Action<Dictionary<string, BoneSize>> edit)
+        {
+            var bones = new Dictionary<string, BoneSize>(shape.Proportions!.Bones, StringComparer.Ordinal);
+            edit(bones);
+            return shape with { Proportions = shape.Proportions with { Bones = bones } };
+        }
+
+        // Only the right calf changes (j7); Values reads Calves from j3, so all 15 slider numbers still look like female Refined.
+        var rightCalf = Edit(female, b => b["j7"] = b["j7"] with { Thickness = 1.30f });
+        var longName = Edit(female, b => { var s = b["j7"]; b.Remove("j7"); b["j7_KneeR"] = s with { Thickness = 1.30f }; });
+        var rounded = Edit(female, b => b["j3"] = b["j3"] with { Thickness = b["j3"].Thickness + 0.001f });
+        var rightThigh = Edit(male, b => b["j6"] = new(1f, 1.30f));
+
+        foreach (var (shape, before, now) in new[]
+        {
+            (rightCalf, BodyType.Female, BodyType.Male),
+            (longName, BodyType.Female, BodyType.Male),
+            (rounded, BodyType.Female, BodyType.Male),
+            (rightThigh, BodyType.Male, BodyType.Female),
+        })
+        {
+            Assert.Equal(Book.Picks[1].For(before), Book.Values(shape));
+            _world.Current = new() { Body = now, Shape = shape };
+            _server.AfterBarber(Player, before);
+            Assert.Equal(shape, _world.Current.Shape);
+        }
+        Assert.Equal(0, _world.Writes);
+
+        // An unchanged preset on top of another mod's unrelated sizes still follows the new sex.
+        var other = new BodyShape
+        {
+            Height = 1.1f, Width = 1.21f,
+            Proportions = new() { Torso = new(1.05f, 1.2f), Bones = new Dictionary<string, BoneSize> { ["j50"] = new(1f, 1.2f) } },
+        };
+        _world.Current = new() { Body = BodyType.Male, Shape = Book.With(other, Book.Picks[1].Female) };
+        _server.AfterBarber(Player, BodyType.Female);
+        Assert.Equal(Book.With(other, Book.Picks[1].Male), _world.Current.Shape);
+    }
+
+    [Fact]
     public void Off_brings_the_games_body_back_and_leaves_nothing_of_ours()
     {
         var part = new LookItemRef(77);
@@ -218,7 +328,7 @@ public sealed class ServerTests
             var (values, choice) = FigureCommand.Read(Book, BodyType.Female, server.Read(Player)!.Values, "skinlight", word);
             Assert.True(server.Put(Player, values, choice));
             Assert.Equal(At(light), Worn());
-            Assert.Equal((true, true), (server.Read(Player)!.NewBody, server.Read(Player)!.NewFace));
+            Assert.Equal((true, true, choice.Light), (server.Read(Player)!.NewBody, server.Read(Player)!.NewFace, server.Read(Player)!.Light));
         }
         // joining again, the barber, and each switch off and on: the light stays
         server.Welcome(Player, true);
@@ -345,7 +455,7 @@ public sealed class ServerTests
     {
         Assert.Equal(NewFace.Table.Count, NewFace.Table.Select(f => f.Block).Distinct().Count());
         Assert.Equal(NewFace.Table.Count, NewFace.Table.Select(f => f.Face).Distinct().Count());
-        foreach (var (block, face, body) in NewFace.Table)
+        foreach (var (block, face, body, _) in NewFace.Table)
         {
             var preset = Assert.Single(CharacterCatalog.Presets, p => p.Id == face);
             Assert.Equal((true, body), (preset.Offered, preset.Body));
@@ -430,6 +540,63 @@ public sealed class ServerTests
     }
 
     [Fact]
+    public void A_refused_host_creator_choice_leaves_original_alone_and_logs_the_refusal()
+    {
+        LookItemRef chest = new(77);
+        _settings.NewFigureForEverybody = true;
+        _settings.NewBodyForEverybody = false;
+        _settings.NewFaceForEverybody = false;
+        _world.Allow = look => look.Part(BodyPartSlot.Chest) != chest;
+        var server = new ServerPart(Book, new NewBody(() => [(BodyPartSlot.Chest, chest, SkinLight.On)]), Faces.None, () => _settings, _world);
+        using var kiln = new KilnHarness();
+        var mod = kiln.Load<RefinedBodiesMod>();
+        kiln.Step();
+        var channel = kiln.As(mod, () => Network.Channel("refined-bodies:host-refusal-test", "1", required: false));
+        try
+        {
+            using (var editor = new LiveEditorGame(Book, mod.Context, server, channel))
+            {
+                var me = _world.Key.Id;
+                editor.Remember(me, new Choice(true, true, null));
+
+                var handled = editor.TransferLocal(Player, me);
+                if (!handled) server.Welcome(Player, true);
+                Assert.True(handled);
+                Assert.Null(_world.Current!.Shape.Proportions);
+                Assert.Null(_world.Current.Part(BodyPartSlot.Chest));
+                Assert.Empty(_world.Marked);
+                Assert.Equal(0, _world.Writes);
+                Assert.Contains(kiln.LogsOf(mod), l => l.Level == LogLevel.Warn && l.Text.Contains("creator choice"));
+            }
+
+            // The pending choice stayed saved: once the model is allowed, Original is kept and the model goes on.
+            using (var editor = new LiveEditorGame(Book, mod.Context, server, channel))
+            {
+                var me = _world.Key.Id;
+                _world.Allow = null;
+                var handled = editor.TransferLocal(Player, me);
+                if (!handled) server.Welcome(Player, true);
+                Assert.True(handled);
+                Assert.Null(_world.Current!.Shape.Proportions);
+                Assert.Equal(chest, _world.Current.Part(BodyPartSlot.Chest));
+                Assert.NotNull(_world.Figure(_world.Key));
+                Assert.Equal(true, _world.Body(_world.Key));
+
+                _world.Key = new CharacterKey(1, Guid.NewGuid());
+                _world.Current = new();
+                _world.Switch = null;
+                Assert.False(editor.TransferLocal(Player, _world.Key.Id));
+                server.Welcome(Player, true);
+                Assert.Equal(Book.Picks[1].For(BodyType.Female), Book.Values(_world.Current.Shape));
+            }
+        }
+        finally
+        {
+            kiln.As(mod, channel.Dispose);
+        }
+    }
+
+    [Fact]
     public void Request_bursts_are_bounded_and_a_new_peer_has_its_own_budget()
     {
         var gate = new Requests();
@@ -445,6 +612,7 @@ public sealed class ServerTests
         public CharacterLook? Current = new();
         public readonly Dictionary<CharacterKey, int> Marked = [];
         public bool Refuse;
+        public Func<CharacterLook, bool>? Allow;
         public int Writes;
         public CharacterKey Who(EntityId player) => Key;
         public CharacterLook? Look(EntityId player) => Current;
@@ -464,7 +632,7 @@ public sealed class ServerTests
         }
         public bool Set(EntityId player, CharacterLook look)
         {
-            if (Refuse) return false;
+            if (Refuse || Allow?.Invoke(look) == false) return false;
             Current = look;
             Writes++;
             return true;

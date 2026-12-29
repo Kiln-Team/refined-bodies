@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Refined Bodies: a tab "Figure" in the barber and in the character creator, with a drawing of the figure beside the sliders.
-// Figure/ is the mathematics and the drawing (plain classes), Editor/ the tab, ServerPart what changes a character. A figure
+// Refined Bodies: a tab "Figure" in the barber and in the character creator, with figures to pick and sliders.
+// Figure/ is the mathematics (plain classes), Editor/ the tab, ServerPart what changes a character. A figure
 // is nothing but bone sizes in the character's saved look (CharacterBody), so Kiln saves, sends and draws it.
 using Kiln;
 using RefinedBodies.Editor;
@@ -22,14 +22,15 @@ public sealed class RefinedBodiesMod : Mod
     public override void OnLoad()
     {
         _settings = Config.Register<ServerSettings>(ConfigKind.Server);
-        _server = new ServerPart(_book, NewBody.OfThisMod, NewFace.OfThisMod, () => _settings.Value, new FigureWorld(_joining.ContainsKey));
+        _server = new ServerPart(_book, NewBody.OfThisMod, NewFace.OfThisMod, () => _settings.Value, new FigureWorld(_joining.ContainsKey, Log));
         _channel = Network.Channel(Limits.Channel, Limits.Version, required: false, maxMessageBytes: Limits.MessageBytes)
             .Register<Ask>(_server.Receive, NetDirection.ToServer)
             .Register<Wear>(_server.Receive, NetDirection.ToServer)
             .Register<Has>((m, _) => _editor?.OnHas(m), NetDirection.ToClient);
 
+        MovingHair.Define(Context.Files, Client.IsClient, Log);
         Context.Tick.Pre += OnTick;
-        if (Context.Locale.TryGet("tab", out var title)) FigureTab.Title = title;
+        Words.Player = key => Context.Locale.TryGet(key, out var text) ? text : null;
         if (Client.IsClient) OpenTab();
         else SayMissing();
         Log.Info($"Refined Bodies {Context.Info.Version} loaded: {(_session is not null ? "tab in the barber and the character creator" : "server part")}, texts in {string.Join(", ", Context.Locale.Languages)}: {FigureTab.Title}");
@@ -40,6 +41,7 @@ public sealed class RefinedBodiesMod : Mod
         _editor?.Dispose();
         _editor = null;
         _session = null;
+        Words.Player = null;
         _channel?.Dispose();
         _channel = null;
     }
@@ -69,7 +71,7 @@ public sealed class RefinedBodiesMod : Mod
         Log.Warn($"Figures are kept but not drawn here ({Capabilities.Why(CharacterBody.ProportionsCapability)})");
     }
 
-    private static bool Lacks(string capability) => Capabilities.Get(capability).State == CapabilityState.Unavailable;
+    internal static bool Lacks(string capability) => Capabilities.Get(capability).State == CapabilityState.Unavailable;
 
     [Subscribe]
     private void OnOpened(CharacterEditorOpenedEvent e)
@@ -84,6 +86,12 @@ public sealed class RefinedBodiesMod : Mod
     private void OnTab(CharacterEditorTabChangedEvent e)
     {
         if (e.TabId == FigureTab.Id) _session?.Refresh();
+    }
+
+    [Subscribe]
+    private void OnReset(CharacterEditorDraftResetEvent e)
+    {
+        if (e.Mode == CharacterEditorMode.Barber) _session?.Reset(e.Look);
     }
 
     [Subscribe]
@@ -181,24 +189,27 @@ public sealed class RefinedBodiesMod : Mod
     internal static bool WaitForPeer(bool local, bool imports, NetPeerState? state, bool hasCharacterChannel) =>
         local ? imports : state is null or NetPeerState.Connecting || (imports && state == NetPeerState.Ready && hasCharacterChannel);
 
-    [Command("figure", Description = "your character's figure: /figure for the refined one, /figure off for the game's body, /figure body on or off for the new body model, /figure face on or off for the new face, /figure skinlight on, off or strong for the light under the skin, /figure strong, /figure waist -40")]
+    [Command("figure", Description = "your character's figure: /figure for the refined one, /figure off for the game's body, /figure body on or off for the detailed body, /figure face on or off for the detailed face, /figure skinlight on, off or strong for the light under the skin, /figure strong, /figure waist -40")]
     private void Figure(CommandContext c, string? what = null, string? number = null, string? last = null)
     {
         if (!c.Source.IsPlayer) throw new CommandException("/figure changes the body of the player who types it");
         var me = c.Source.Player;
-        var now = _server!.Read(me) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
-        var (values, choice) = FigureCommand.Read(_book, now.Body, now.Values, what, number, last);
-        if (!NewBody.OfThisMod.Exists) choice = choice with { NewBody = null };
-        if (!NewFace.OfThisMod.Exists) choice = choice with { NewFace = null };
-        if (choice.Light is { } light && !NewBody.OfThisMod.Has(light)) choice = choice with { Light = null };
-        if (choice == Choice.None) throw new CommandException("this version of the mod doesn't have that model");
-        if (!_server.Put(me, values, choice)) throw new CommandException("another mod refused the change");
-        c.Reply(FigureCommand.Describe(_book, values, choice, now.FaceFits, now.NewBody || (now.NewFace && now.FaceFits)));
-        if (choice.Light is not (null or SkinLight.Off) && Client.IsClient && Lacks("vfx.subsurface"))
-            c.Reply($"It is kept, but not drawn here: {Capabilities.Why("vfx.subsurface")}");
-        if (Client.IsClient && !CharacterEditor.NativeTabsAvailable)
-            c.Reply("The Figure tab isn't available on this build.");
-        if (Client.IsClient && Lacks(CharacterBody.ProportionsCapability))
-            c.Reply($"It is kept, but not drawn here: {Capabilities.Why(CharacterBody.ProportionsCapability)}");
+        var (reply, choice) = _server!.Command(me, what, number, last);
+        c.Reply(reply);
+        foreach (var line in LocalWarnings(me, choice, Client.IsClient, Client.IsHosting, Client.LocalPlayer,
+                     () => CharacterEditor.NativeTabsAvailable, Lacks, Capabilities.Why))
+            c.Reply(line);
+    }
+
+    internal static IEnumerable<string> LocalWarnings(EntityId player, Choice choice, bool isClient, bool isHosting,
+        EntityId localPlayer, Func<bool> nativeTabs, Func<string, bool> lacks, Func<string, string> why)
+    {
+        if (!isClient || !isHosting || player.IsNone || localPlayer != player) yield break;
+        if (choice.Light is not (null or SkinLight.Off) && lacks("vfx.subsurface"))
+            yield return $"It is kept, but not drawn here: {why("vfx.subsurface")}";
+        if (!nativeTabs())
+            yield return "The Figure tab isn't available on this build.";
+        if (lacks(CharacterBody.ProportionsCapability))
+            yield return $"It is kept, but not drawn here: {why(CharacterBody.ProportionsCapability)}";
     }
 }

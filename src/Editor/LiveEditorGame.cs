@@ -6,25 +6,42 @@ using RefinedBodies.Net;
 
 namespace RefinedBodies.Editor;
 
+/// <summary>Kiln's client and channel calls, separate from the rules so that tests can run a guest in memory.</summary>
+internal interface IClientLink
+{
+    bool IsRemote { get; }
+    bool IsHosting { get; }
+    bool InGame { get; }
+    uint World { get; }
+    EntityId LocalPlayer { get; }
+    bool ReachesServer { get; }
+    long Now { get; }
+    bool Send(Ask ask);
+    bool Send(Wear wear);
+    void Post(Action work);
+    void Warn(string message);
+    void Error(Exception error, string message);
+    LookItemRef? WornPart(EntityId player, BodyPartSlot slot) => null;
+}
+
 /// <summary>The tab on a real game client: Kiln's editor, this game's own world, and the network.</summary>
 internal sealed class LiveEditorGame : IEditorGame, IDisposable
 {
-    private const string PreloadId = "refined-bodies.preload";
-    private const int UploadMs = 80;
-
     private readonly FigureBook _book;
-    private readonly ModContext _context;
     private readonly ServerPart _server;
-    private readonly NetChannel _channel;
-    private readonly Easel _easel;
+    private readonly IClientLink _client;
     private readonly string _chosenFile;
     private readonly object _gate = new();
     private readonly Dictionary<Guid, Choice> _chosen;
     private EditorSession? _session;
     private TabState? _state;
-    private TabPictures? _pictures;
+    private (Where Where, BodyType Body)? _portraitsOf;
+    private IReadOnlyList<EditorImage>? _portraits;
+    private Task _reading = Task.CompletedTask;
     private Action<Known>? _answer;
-    private bool _gone, _complained, _saving, _joined;
+    private bool _gone, _complained, _saving, _joined, _chosenUnread, _previewed;
+    private int[]? _savedValues;
+    private string _refused = "";
     private CharacterEditorMode _mode;
     private Guid _creator, _character;
     private uint _world, _connection, _request;
@@ -32,25 +49,87 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     private EntityId _player;
 
     public LiveEditorGame(FigureBook book, ModContext context, ServerPart server, NetChannel channel)
+        : this(book, server, new KilnClient(context, channel), context.DataDirectory)
     {
-        _book = book;
-        _context = context;
-        _server = server;
-        _channel = channel;
-        _easel = new Easel(book, Drawn, e => Complain(e, "could not draw the figure"));
-        _chosenFile = Path.Combine(context.DataDirectory, "chosen-bodies.json");
-        _chosen = ReadChosen();
         Client.Tick += Tick;
     }
 
-    public NewBody NewBody => NewBody.OfThisMod;
-    public NewFace NewFace => NewFace.OfThisMod;
+    internal LiveEditorGame(FigureBook book, ServerPart server, IClientLink client, string dataDirectory)
+    {
+        _book = book;
+        _server = server;
+        _client = client;
+        _chosenFile = Path.Combine(dataDirectory, "chosen-bodies.json");
+        _chosen = ReadChosen();
+    }
+
+    private sealed class KilnClient(ModContext context, NetChannel channel) : IClientLink
+    {
+        public bool IsRemote => Client.IsRemote;
+        public bool IsHosting => Client.IsHosting;
+        public bool InGame => Client.InGame;
+        public uint World => Client.ClientWorldSession;
+        public EntityId LocalPlayer => Client.LocalPlayer;
+        public bool ReachesServer => channel.ReachesServer;
+        public long Now => Environment.TickCount64;
+        public bool Send(Ask ask) => channel.SendToServer(ask);
+        public bool Send(Wear wear) => channel.SendToServer(wear);
+        public void Post(Action work) => context.Scheduler.Post(work);
+        public void Warn(string message) => context.Log.Warn(message);
+        public void Error(Exception error, string message) => context.Log.Error(error, message);
+
+        public LookItemRef? WornPart(EntityId player, BodyPartSlot slot) =>
+            VisualSlotOf(slot) is not { } vs || Visuals.Effective(player, vs) is not { } worn ? null
+                : worn.Hidden ? LookItemRef.None : worn.Item is { } item ? item : null;
+
+        private static VisualSlot? VisualSlotOf(BodyPartSlot slot) => slot switch
+        {
+            BodyPartSlot.Head => VisualSlot.BodyHead,
+            BodyPartSlot.EyeBrow => VisualSlot.BodyEyeBrow,
+            BodyPartSlot.Neck => VisualSlot.BodyNeck,
+            BodyPartSlot.Collar => VisualSlot.BodyCollar,
+            BodyPartSlot.Chest => VisualSlot.BodyChest,
+            BodyPartSlot.Waist => VisualSlot.BodyWaist,
+            BodyPartSlot.Crotch => VisualSlot.BodyCrotch,
+            BodyPartSlot.UpperArms => VisualSlot.BodyUpperArms,
+            BodyPartSlot.LowerArms => VisualSlot.BodyLowerArms,
+            BodyPartSlot.Hands => VisualSlot.BodyHands,
+            BodyPartSlot.UpperLegs => VisualSlot.BodyUpperLegs,
+            BodyPartSlot.LowerLegs => VisualSlot.BodyLowerLegs,
+            BodyPartSlot.Feet => VisualSlot.BodyFeet,
+            _ => null,
+        };
+    }
+
+    public NewBody NewBody => _server.NewBody;
+    public NewFace NewFace => _server.NewFace;
 
     public CharacterLook? Draft => CharacterEditor.CurrentLook;
 
     // The one place that says who keeps the shape. A joined server with a Kiln before 0.2.0-dev.33.42 drops it: there the mod's own
     // server part is asked.
     public bool KilnKeepsDraft(Where where) => where != Where.Closed && CharacterEditor.KeepsWholeDraft;
+
+    // the draft's shape and the parts it wears; false when Kiln doesn't know this game well enough
+    public bool FigureShows => CharacterEditor.PreviewShapeAvailable;
+
+    public LookItemRef? Worn(BodyPartSlot slot) => _player.IsNone ? null : _client.WornPart(_player, slot);
+
+    public LookItemRef? GamePart(CharacterLook look, BodyPartSlot slot) =>
+        NewFace.GamePart(look, slot) is { } name ? CharacterCatalog.FindPart(slot, name)?.Id : null;
+
+    public void Preview(CharacterLook? look)
+    {
+        if (!CharacterEditor.PreviewAvailable || !CharacterEditor.PreviewPartsAvailable) return;
+        try
+        {
+            CharacterEditor.SetPreview(look);
+        }
+        catch (Exception e) when (e is InvalidOperationException or KilnUnavailableException)
+        {
+            Complain(e, "could not show the parts on the large figure");
+        }
+    }
 
     public void Attach(EditorSession session)
     {
@@ -71,17 +150,23 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         {
             _mode = mode;
             _creator = creator;
-            _world = Client.ClientWorldSession;
-            _player = Client.LocalPlayer;
-            _pictures = null;
-            _easel.Forget();
+            _world = _client.World;
+            _player = _client.LocalPlayer;
+            _previewed = false;
+            _savedValues = null;
         }
     }
 
-    public bool Matches(CharacterEditorMode mode, Guid creator) => _mode == mode && _creator == creator;
+    // A creator can open before the character has an id and receive it at finish.
+    public bool Matches(CharacterEditorMode mode, Guid creator)
+    {
+        lock (_gate)
+            return mode != CharacterEditorMode.None && _mode == mode &&
+                (_creator == creator || (_mode == CharacterEditorMode.Creation && _creator == Guid.Empty));
+    }
 
     public bool SameWorld => _mode == CharacterEditorMode.Creation ||
-        (Client.InGame && _world == Client.ClientWorldSession && Client.LocalPlayer == _player);
+        (_client.InGame && _world == _client.World && _client.LocalPlayer == _player);
 
     private void Frame(GameScreen _)
     {
@@ -113,45 +198,50 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     {
         lock (_gate)
         {
-            if (!SameWorld || (where == Where.Server && !_channel.ReachesServer)) return false;
+            SyncConnection();
+            if (!SameWorld || (where == Where.Server && !_client.ReachesServer)) return false;
             _saving = false;
             _answer = answer;
-            Query(where);
+            Query(where, fresh: true);
             return true;
         }
     }
 
     // Only send a choice for the character the server has actually identified. The first Ask learns its id.
-    // Keep trying a lost read or a character that is not ready. Never automatically replay a write.
-    private void Query(Where where)
+    // Retries keep the request number so a slow reply still finishes the read. Never automatically replay a write.
+    private void Query(Where where, bool fresh)
     {
-        var request = ++_request;
-        _due = Environment.TickCount64 + 1000;
+        var request = fresh ? ++_request : _request;
+        _due = _client.Now + 1000;
         if (where == Where.OwnWorld)
         {
             var player = _player;
             var world = _world;
-            _context.Scheduler.Post(() =>
+            _client.Post(() =>
             {
                 if (!StillHere(world, player) || _server.Read(player) is not { } now) return;
+                var character = _server.Character(player);
+                if (character == Guid.Empty) return;
                 Action<Known>? answer;
                 lock (_gate)
                 {
-                    if (request != _request || _answer is null) return;
-                    _character = CharacterData.KeyOf(player).Id;
+                    if (_gone || request != _request || _answer is null) return;
+                    _character = character;
+                    _savedValues = now.Values;
                     answer = _answer;
                     _answer = null;
+                    ++_request;
                 }
-                answer(new Known(now.Values, now.NewBody, now.NewFace, now.Shape));
+                answer(new Known(now.Values, now.NewBody, now.NewFace, now.Shape, Light: now.Light));
             });
             return;
         }
-        _channel.SendToServer(new Ask(request, _character == Guid.Empty || _joined
+        _client.Send(new Ask(request, _character == Guid.Empty || _joined
             ? [] : [(_character, _chosen.GetValueOrDefault(_character) ?? Choice.None)]));
     }
 
-    private static bool StillHere(uint world, EntityId player) =>
-        Client.IsHosting && Client.ClientWorldSession == world && !player.IsNone && Client.LocalPlayer == player;
+    private bool StillHere(uint world, EntityId player) =>
+        _client.IsHosting && _client.World == world && !player.IsNone && _client.LocalPlayer == player;
 
     public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer)
     {
@@ -159,84 +249,130 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         {
             if (!SameWorld || _character == Guid.Empty) return false;
             var character = _character;
+            var request = ++_request;
             if (where == Where.OwnWorld)
             {
                 var player = _player;
                 var world = _world;
-                _context.Scheduler.Post(() =>
+                _saving = true;
+                _answer = answer;
+                _due = _client.Now + 5000;
+                _client.Post(() =>
                 {
-                    if (!StillHere(world, player) || CharacterData.KeyOf(player).Id != character) return;
-                    var ok = _server.Put(player, values, choice);
-                    if (!ok) _context.Log.Warn("The host refused the figure change.");
-                    if (_server.Read(player) is { } now)
-                        answer(new Known(now.Values, now.NewBody, now.NewFace, now.Shape, ok ? "" : "another mod refused the change"));
+                    if (!StillHere(world, player)) return;
+                    var same = _server.Character(player) == character;
+                    var ok = same && _server.Put(player, values, choice);
+                    var now = same ? _server.Read(player) : null;
+                    if (!ok) _client.Warn(now is null
+                        ? "The host character could not be read for the figure change."
+                        : "The host refused the figure change.");
+                    else if (now is null) _client.Warn("The host character could not be read after the figure change.");
+                    Action<Known>? reply;
+                    lock (_gate)
+                    {
+                        if (_gone || request != _request || _answer is null) return;
+                        reply = SameWorld ? _answer : null;
+                        if (reply is not null && now is not null) _savedValues = now.Values;
+                        _answer = null;
+                        _saving = false;
+                        ++_request;
+                    }
+                    reply?.Invoke(now is not null
+                        ? new Known(now.Values, now.NewBody, now.NewFace, now.Shape, ok ? "" : Words.English("note.otherMod"), now.Light)
+                        : new Known([], false, false, null, Words.English("note.noReply")));
                 });
                 return true;
             }
-            var request = ++_request;
-            if (!_channel.ReachesServer || !_channel.SendToServer(new Wear(request, character, choice, values is null ? null :
+            if (!_client.ReachesServer || !_client.Send(new Wear(request, character, choice, values is null ? null :
                     [.. _book.Parts.Select((p, i) => (p.Id, (long)values[i]))]))) return false;
             _saving = true;
             _answer = answer;
-            _due = Environment.TickCount64 + 5000;
+            _due = _client.Now + 5000;
             return true;
         }
     }
 
-    private void Tick(in TickInfo _)
+    private void SyncConnection()
+    {
+        var connection = _client.World;
+        if (_connection == connection) return;
+        _connection = connection;
+        _character = Guid.Empty;
+        _joined = false;
+        _saving = false;
+        _refused = "";
+        _due = 0;
+        ++_request;
+        if (_world != _connection) _answer = null;
+    }
+
+    private void Tick(in TickInfo _) => Step();
+
+    internal void Step()
     {
         Action<Known>? timeout = null;
         lock (_gate)
         {
             if (_gone) return;
-            if (_connection != Client.ClientWorldSession)
+            SyncConnection();
+            if (_client.Now < _due) return;
+            if (_saving)
             {
-                _connection = Client.ClientWorldSession;
-                _character = Guid.Empty;
-                _joined = false;
-                _due = 0;
-                if (_world != _connection) _answer = null;
-            }
-            if (Environment.TickCount64 < _due) return;
-            if (_answer is not null && _saving)
-            {
-                timeout = _answer;
+                timeout = SameWorld ? _answer : null;
                 _answer = null;
+                _saving = false;
+                ++_request;
             }
-            else if (Client.IsRemote && _channel.ReachesServer && (!_joined || _answer is not null)) Query(Where.Server);
-            else if (Client.IsHosting && _answer is not null && SameWorld) Query(Where.OwnWorld);
+            else if (_client.IsRemote && _client.ReachesServer && (!_joined || (_answer is not null && SameWorld))) Query(Where.Server, fresh: false);
+            else if (_client.IsHosting && _answer is not null && SameWorld) Query(Where.OwnWorld, fresh: false);
         }
-        timeout?.Invoke(new Known([], false, false, null, "No reply. Reopen Figure to check."));
+        timeout?.Invoke(new Known([], false, false, null, Words.English("note.noReply")));
     }
 
     public void OnHas(Has has)
     {
         Action<Known>? answer;
         int[] values;
+        string refused;
+        EntityId player;
         lock (_gate)
         {
-            if (_gone || has.Request != _request || !Client.IsRemote || Client.ClientWorldSession != _connection) return;
+            if (_gone || has.Request != _request || !_client.IsRemote || _client.World != _connection) return;
             if (has.Character == Guid.Empty || ServerPart.Check(_book, has.Values, out values) is not null) return;
             if (_character != Guid.Empty && has.Character != _character) return;
             if (_character == Guid.Empty)
             {
                 _character = has.Character;
-                Query(Where.Server);
+                Query(Where.Server, fresh: true);
                 return;
             }
-            if (has.Taken && !_joined)
+            var joining = !_joined;
+            if (joining && (has.Taken || has.Refused.Length > 0))
             {
                 _joined = true;
-                if (_chosen.Remove(has.Character)) SaveChosen();
+                if (has.Taken && _chosen.Remove(has.Character)) SaveChosen();
             }
             if (!_joined) return;
-            if (has.Refused.Length > 0) _context.Log.Warn($"The server refused the change: {has.Refused}");
-            answer = _answer;
+            refused = has.Refused;
+            if (refused.Length > 0) _client.Warn($"The server refused the change: {refused}");
+            answer = SameWorld ? _answer : null;
+            player = _player;
+            if (answer is not null) _savedValues = values;
             _answer = null;
+            if (joining && refused.Length > 0 && answer is null) _refused = refused;
+            else if (!_saving && refused.Length == 0 && answer is not null && _refused.Length > 0)
+            {
+                refused = _refused;
+                _refused = "";
+            }
+            _saving = false;
             ++_request;
         }
-        answer?.Invoke(new Known(values, has.NewBody, has.NewFace, null, has.Refused));
+        if (answer is not null) answer(new Known(values, has.NewBody, has.NewFace, null, refused, WornLight(player)));
     }
+
+    private SkinLight? WornLight(EntityId player) => player.IsNone ? null
+        : NewBody.LightOf(slot => _client.WornPart(player, slot)) ?? NewFace.LightOf(_client.WornPart(player, BodyPartSlot.Head));
 
     public void Remember(Guid character, Choice choice)
     {
@@ -247,13 +383,21 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         }
     }
 
+    // True when a pending creator choice was handled (taken or refused), so the default does not replace it.
     public bool TransferLocal(EntityId player, Guid id)
     {
         Choice? choice;
         lock (_gate) choice = _chosen.GetValueOrDefault(id);
-        if (choice is null || !_server.Answer(new Ask(0, [(id, choice)]), player).Taken) return false;
-        lock (_gate)
-            if (_chosen.Remove(id)) SaveChosen();
+        if (choice is null) return false;
+        var has = _server.Answer(new Ask(0, [(id, choice)]), player);
+        if (has.Taken)
+        {
+            lock (_gate)
+                if (_chosen.Remove(id)) SaveChosen();
+            return true;
+        }
+        if (has.Refused.Length == 0) return false;
+        _client.Warn($"Could not apply the creator choice: {has.Refused}");
         return true;
     }
 
@@ -263,25 +407,34 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         {
             if (_gone) return;
             if (state.Where == Where.Closed) return;
-            if (_state?.Page != state.Page || _state.Body != state.Body || _state.Skin != state.Skin) _pictures = null;
             _state = state;
             // where the draft can't carry the shape, the figure still shows it
-            if (state.Unsaved && !KilnKeepsDraft(state.Where) && CharacterEditor.PreviewShapeAvailable) CharacterEditor.SetPreviewShape(state.Shape);
-            _easel.Draw(state);
+            if (ShouldPreviewShape(state, _previewed, _savedValues) && !KilnKeepsDraft(state.Where) && CharacterEditor.PreviewShapeAvailable)
+            {
+                CharacterEditor.SetPreviewShape(state.Shape);
+                _previewed = true;
+            }
+            ReadPortraits(state);
             Publish();
         }
     }
+
+    internal static bool ShouldPreviewShape(TabState state, bool previewed, int[]? savedValues) =>
+        state.Unsaved || (state.Ready && (previewed || (savedValues is not null && !state.Values.AsSpan().SequenceEqual(savedValues))));
 
     public void Closed()
     {
         lock (_gate)
         {
             _mode = CharacterEditorMode.None;
+            _creator = Guid.Empty;
             _answer = null;
+            _saving = false;
             _state = null;
-            _pictures = null;
-            _easel.Forget();
-            CharacterEditor.RemoveTab(PreloadId);
+            _portraitsOf = null;
+            _portraits = null;
+            _previewed = false;
+            _savedValues = null;
             Announce();
         }
     }
@@ -295,38 +448,45 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
 
     public void Dispose()
     {
-        lock (_gate) _gone = true;
-        _easel.Stop();
+        Task reading;
+        lock (_gate)
+        {
+            _gone = true;
+            reading = _reading;
+        }
+        reading.GetAwaiter().GetResult();       // nothing of this mod may still run when it is unloaded
         Client.Tick -= Tick;
         if (_session is null) return;
         Ui.Screens.UiTick -= Frame;
-        CharacterEditor.RemoveTab(PreloadId);
         CharacterEditor.RemoveTab(FigureTab.Id);
     }
 
-    // On the easel's worker. A tile shows its plain colour until its picture is on the graphics card, so a new picture goes
-    // up in a tab of the other screen first, which nobody sees; then it takes the old one's place without a flicker.
-    // Kiln frees what no tab shows any more.
-    private void Drawn(Easel.Job job, TabPictures pictures)
+    // Under _gate. The pictures of one sex and one screen, read beside the game when the screen opens or the sex changes. Kiln frees what
+    // no tab shows any more.
+    private void ReadPortraits(TabState state)
     {
-        lock (_gate)
+        var want = (state.Where, state.Body);
+        if (_portraitsOf == want) return;
+        _portraitsOf = want;
+        _portraits = null;
+        var tile = FigureTab.Portrait(_book, state);
+        _reading = Task.WhenAll(_reading, Task.Run(() =>
         {
-            if (_gone || !_easel.Current(job) || !CharacterEditor.NativeTabsAvailable) return;
-            var elsewhere = job.Where == Where.Creator ? CharacterEditorShow.Barber : CharacterEditorShow.Creation;
-            var all = pictures.Views.Concat(pictures.Picks).Select(i => new EditorTile("", null, i));
-            CharacterEditor.SetTab(new EditorTab(PreloadId, "Figure", [new EditorTilesRow("all", "", [.. all])], elsewhere));
-        }
-        _easel.Current(job, UploadMs);
-        lock (_gate)
-        {
-            if (_gone) return;
-            if (_easel.Current(job))
+            try
             {
-                _pictures = pictures;
-                Publish();
+                var portraits = Portraits.Of(_book, state.Body, tile);
+                lock (_gate)
+                {
+                    if (_gone || _portraitsOf != want) return;
+                    _portraits = portraits;
+                    Publish();
+                }
             }
-            CharacterEditor.RemoveTab(PreloadId);
-        }
+            catch (Exception e)
+            {
+                Complain(e, "could not read the pictures of the figures");      // the names are there without them
+            }
+        }));
     }
 
     // under _gate, so that an older state never replaces a newer one
@@ -335,7 +495,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         if (_state is not { } state || _session is not { } session) return;
         try
         {
-            CharacterEditor.SetTab(FigureTab.Build(_book, state, _pictures, session));
+            CharacterEditor.SetTab(FigureTab.Build(_book, state, _portraits, session));
         }
         catch (Exception e) when (e is InvalidOperationException or KilnUnavailableException)
         {
@@ -343,25 +503,57 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         }
     }
 
+    // A damaged entry is left out, the others stay. A file that can't be read is not written over: the choices of this session then live
+    // in memory only.
     private Dictionary<Guid, Choice> ReadChosen()
     {
+        Dictionary<Guid, Choice> chosen = [];
         try
         {
-            if (!File.Exists(_chosenFile)) return [];
-            var saved = JsonSerializer.Deserialize<Dictionary<Guid, JsonElement>>(File.ReadAllText(_chosenFile));
-            // 0.1.0 saved just the model switch.
-            return saved?.ToDictionary(p => p.Key, p => p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False
-                ? new Choice(false, p.Value.GetBoolean(), null) : p.Value.Deserialize<Choice>() ?? throw new JsonException()) ?? [];
+            if (!File.Exists(_chosenFile)) return chosen;
+            using var saved = JsonDocument.Parse(File.ReadAllText(_chosenFile));
+            if (saved.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("expected a JSON object");
+            var damaged = 0;
+            foreach (var entry in saved.RootElement.EnumerateObject())
+                if (Guid.TryParse(entry.Name, out var id) && id != Guid.Empty && TryReadChoice(entry.Value, out var choice)) chosen[id] = choice;
+                else damaged++;
+            if (damaged > 0) _client.Warn($"Left out {damaged} damaged {(damaged == 1 ? "entry" : "entries")} of {_chosenFile}.");
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            Complain(e, $"could not read {_chosenFile}");
-            return [];
+            _chosenUnread = true;
+            _client.Warn($"Could not read {_chosenFile} ({e.Message}); leaving it untouched.");
         }
+        return chosen;
+    }
+
+    private static bool TryReadChoice(JsonElement value, out Choice choice)
+    {
+        // 0.1.0 saved just the model switch.
+        if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            choice = new Choice(false, value.GetBoolean(), null);
+            return true;
+        }
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            try
+            {
+                if (value.Deserialize<Choice>() is { } parsed && (parsed.Light is not { } light || Enum.IsDefined(light)))
+                {
+                    choice = parsed;
+                    return true;
+                }
+            }
+            catch (JsonException) { }
+        }
+        choice = Choice.None;
+        return false;
     }
 
     private void SaveChosen()
     {
+        if (_chosenUnread) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_chosenFile)!);
@@ -378,6 +570,6 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     {
         if (_complained) return;
         _complained = true;
-        _context.Log.Error(e, what);
+        _client.Error(e, what);
     }
 }

@@ -7,7 +7,7 @@ using RefinedBodies.Net;
 namespace RefinedBodies;
 
 /// <param name="NewFace">The switch: also on for a character whose face has no version of ours, so that one picked later gets it.</param>
-internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body);
+internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body, SkinLight Light = SkinLight.On);
 
 /// <summary>Kiln's tick-thread operations, separate from the rules so that tests can use a character in memory.</summary>
 internal interface IFigureWorld
@@ -23,8 +23,10 @@ internal interface IFigureWorld
     void Record(CharacterKey key, Choice choice);
 }
 
-internal sealed class FigureWorld(Func<EntityId, bool> waiting) : IFigureWorld
+internal sealed class FigureWorld(Func<EntityId, bool> waiting, Logger log) : IFigureWorld
 {
+    private readonly HashSet<(CharacterKey, string)> _warned = [];
+
     public CharacterKey Who(EntityId player) =>
         !player.IsNone && !waiting(player) && Capabilities.Is("kiln.players") && Players.Find(player) is { InGame: true } &&
         Capabilities.Is("kiln.saves") && Saves.WorldDataReady ? CharacterData.KeyOf(player) : default;
@@ -32,25 +34,44 @@ internal sealed class FigureWorld(Func<EntityId, bool> waiting) : IFigureWorld
     public CharacterLook? Look(EntityId player) => Appearance.Of(player);
     public bool Set(EntityId player, CharacterLook look) => Appearance.Set(player, look);
     public int? Figure(CharacterKey key) => !Capabilities.Is("kiln.saves") || !CharacterData.Carried.Contains(key, FigureChoice.Key) ? null
-        : CharacterData.Carried.TryGet<FigureChoice>(key, FigureChoice.Key, out var choice) ? choice.Known : 0;
-    public bool? Body(CharacterKey key) => Chosen(key, BodyChoice.Key);
-    public bool? Face(CharacterKey key) => Chosen(key, BodyChoice.FaceKey);
+        : Read<FigureChoice>(key, FigureChoice.Key)?.Known ?? 0;
+    public bool? Body(CharacterKey key) => Read<BodyChoice>(key, BodyChoice.Key)?.On;
+    public bool? Face(CharacterKey key) => Read<BodyChoice>(key, BodyChoice.FaceKey)?.On;
 
     public SkinLight? Light(CharacterKey key) =>
-        Capabilities.Is("kiln.saves") && CharacterData.Carried.TryGet<LightChoice>(key, LightChoice.Key, out var choice) &&
+        Read<LightChoice>(key, LightChoice.Key) is { } choice &&
         Enum.TryParse<SkinLight>(choice.Light, out var light) && Enum.IsDefined(light) ? light : null;
 
-    private static bool? Chosen(CharacterKey key, string what) =>
-        Capabilities.Is("kiln.saves") && CharacterData.Carried.TryGet<BodyChoice>(key, what, out var choice) ? choice.On : null;
+    private T? Read<T>(CharacterKey key, string what) where T : class
+    {
+        if (!Capabilities.Is("kiln.saves")) return null;
+        try
+        {
+            var got = CharacterData.Carried.TryGet<T>(key, what, out var choice) ? choice : null;
+            _warned.Remove((key, what));
+            return got;
+        }
+        catch (InvalidDataException e)
+        {
+            if (_warned.Add((key, what))) log.Warn($"Could not read carried {what} for {key}: {e.Message}");
+            return null;
+        }
+    }
+
+    private void Write<T>(CharacterKey key, string what, T value) where T : class
+    {
+        CharacterData.Carried.Set(key, what, value);
+        _warned.Remove((key, what));
+    }
 
     public void Record(CharacterKey key, Choice choice)
     {
         if (!Capabilities.Is("kiln.saves")) return;
         var known = OldFigures.Embedded.Count;
-        if (choice.Figure && Figure(key) != known) CharacterData.Carried.Set(key, FigureChoice.Key, new FigureChoice { On = true, Known = known });
-        if (choice.NewBody is { } body && Body(key) != body) CharacterData.Carried.Set(key, BodyChoice.Key, new BodyChoice { On = body });
-        if (choice.NewFace is { } face && Face(key) != face) CharacterData.Carried.Set(key, BodyChoice.FaceKey, new BodyChoice { On = face });
-        if (choice.Light is { } light && Light(key) != light) CharacterData.Carried.Set(key, LightChoice.Key, new LightChoice { Light = light.ToString() });
+        if (choice.Figure && Figure(key) != known) Write(key, FigureChoice.Key, new FigureChoice { On = true, Known = known });
+        if (choice.NewBody is { } body && Body(key) != body) Write(key, BodyChoice.Key, new BodyChoice { On = body });
+        if (choice.NewFace is { } face && Face(key) != face) Write(key, BodyChoice.FaceKey, new BodyChoice { On = face });
+        if (choice.Light is { } light && Light(key) != light) Write(key, LightChoice.Key, new LightChoice { Light = light.ToString() });
     }
 }
 
@@ -69,8 +90,11 @@ internal sealed class Requests
 /// <summary>The server and the host's own character. The player comes from Kiln, never from a message.</summary>
 internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFace, Func<ServerSettings> settings, IFigureWorld world)
 {
-    internal const string Loading = "Your character is still loading.";
+    internal static string Loading => Words.English("note.loading");
     private readonly ConditionalWeakTable<NetPeer, Requests> _reads = new(), _writes = new();
+
+    public NewBody NewBody => newBody;
+    public NewFace NewFace => newFace;
 
     public void Receive(Ask ask, NetContext c)
     {
@@ -82,12 +106,14 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         if (_writes.GetOrCreateValue(c.Sender).Admit(Environment.TickCount64)) c.Reply(Answer(wear, c.Player));
     }
 
+    public Guid Character(EntityId player) => world.Who(player).Id;
+
     public FigureNow? Read(EntityId player)
     {
         var key = world.Who(player);
         if (key.Id == Guid.Empty || world.Look(player) is not { } look) return null;
         var fits = newFace.Fits(look);
-        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body);
+        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body, Light(key));
     }
 
     /// <summary>Use one look change for both edits. Never persist a switch or choice if another mod refuses the change.</summary>
@@ -102,6 +128,23 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         world.Record(key, choice);
         return true;
     }
+
+    public (string Reply, Choice Choice) Command(EntityId player, string? what, string? number = null, string? last = null)
+    {
+        var now = Read(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
+        var (values, choice) = FigureCommand.Read(book, now.Body, now.Values, what, number, last);
+        if (!newBody.Exists) choice = choice with { NewBody = null };
+        if (!newFace.Exists) choice = choice with { NewFace = null };
+        if (choice.Light is { } light && !newBody.Has(light) && !newFace.Has(light)) choice = choice with { Light = null };
+        if (choice == Choice.None) throw new CommandException("this version of the mod doesn't have that model");
+        if (!Put(player, values, choice)) throw new CommandException("another mod refused the change");
+        var after = world.Look(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
+        return (FigureCommand.Describe(book, choice, Worn(after)), choice);
+    }
+
+    private WornLook Worn(CharacterLook look) =>
+        new(book.Values(look.Shape), newBody.Worn(look), newFace.Worn(look), newFace.Fits(look),
+            [.. newBody.Lights(look).Concat(newFace.Lights(look)).Distinct()]);
 
     /// <summary>Only the first eligible join can supply a figure. Changing a hairstyle or removing a mod's bones
     /// does not reinstate a previously granted figure. Never infer a choice from height alone. An unchanged Refined of an
@@ -128,8 +171,7 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         var next = look;
         if (look.Body != before && look.Shape.Proportions is not null)
         {
-            var values = book.Values(look.Shape);
-            var pick = book.Picks.Skip(1).FirstOrDefault(p => values.AsSpan().SequenceEqual(p.For(before)));
+            var pick = book.Picks.Skip(1).FirstOrDefault(p => book.Matches(look.Shape, p.For(before)));
             if (pick is not null) next = look with { Shape = book.With(look.Shape, pick.For(look.Body)) };
         }
         Dress(player, key, look, next);
@@ -162,7 +204,7 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         {
             if (world.Body(key) is not null) mine = mine with { NewBody = null };
             if (world.Face(key) is not null) mine = mine with { NewFace = null };
-            if (mine != Choice.None && !Put(player, null, mine)) return Now(ask.Request, key, player, false, "the server refused the change");
+            if (mine != Choice.None && !Put(player, null, mine)) return Now(ask.Request, key, player, false, Words.English("note.refused"));
             Welcome(player, true);
         }
         return Now(ask.Request, key, player, mine is not null, "");
@@ -178,7 +220,7 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
             if (!wear.Choice.Figure) return Now(wear.Request, key, player, false, "unexpected slider values");
             if (Check(book, wear.Values, out values) is { } wrong) return Now(wear.Request, key, player, false, wrong);
         }
-        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice) ? "" : "the server refused the change");
+        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice) ? "" : Words.English("note.refused"));
     }
 
     public static string? Check(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values)

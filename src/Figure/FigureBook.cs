@@ -5,38 +5,41 @@ using Kiln;
 
 namespace RefinedBodies.Figure;
 
-/// <summary>One slider: a part of the body, and how much its bones change at 100.</summary>
+/// <summary>One slider: a part of the body, and how much its bones change at 100. <paramref name="Name"/>: in English, as the chat command
+/// says it.</summary>
 internal sealed record FigurePart(string Id, string Name, IReadOnlyList<PartBone> Bones);
 
 internal readonly record struct PartBone(string Bone, double Length, double Thickness);
 
 /// <summary>A set of slider values to pick: one for each sex. Values are in the order of <see cref="FigureBook.Parts"/>.</summary>
-internal sealed record FigurePick(string Name, int[] Female, int[] Male)
+internal sealed record FigurePick(string Id, int[] Female, int[] Male)
 {
     public int[] For(BodyType body) => body == BodyType.Male ? Male : Female;
 }
 
-internal sealed record FigurePage(string Name, string View, int[] Parts);
+internal sealed record FigurePage(string Id, int[] Parts);
 
 /// <summary>What the two data files say, and the way from slider values to a character's saved sizes and back. Pure.</summary>
 internal sealed class FigureBook
 {
     public const int Least = -100, Most = 100, Step = 5;
 
+    // Sizes are saved as floats; one step of a slider changes a bone by 0.0004 at the least.
+    private const float Close = 0.0001f;
+
     public static FigureBook Embedded { get; } = Read();
 
     // Where each part's value is read back from, in the order to read them: a bone and axis whose other parts were read before.
     private readonly Reading[] _reads;
+    private readonly string[] _bones;
 
     public FigureBook(string figureJson, string tabJson)
     {
         using var figure = JsonDocument.Parse(figureJson);
         using var tab = JsonDocument.Parse(tabJson);
-        var names = tab.RootElement.GetProperty("names");
         Parts =
         [
-            .. figure.RootElement.GetProperty("amounts").EnumerateObject().Select(part => new FigurePart(part.Name,
-                names.TryGetProperty(part.Name, out var name) ? name.GetString()! : part.Name,
+            .. figure.RootElement.GetProperty("amounts").EnumerateObject().Select(part => new FigurePart(part.Name, Words.English("part." + part.Name),
                 [.. part.Value.EnumerateObject().Select(b => new PartBone(b.Name, b.Value[0].GetDouble(), b.Value[1].GetDouble()))])),
         ];
         foreach (var bone in Parts.SelectMany(p => p.Bones))
@@ -44,16 +47,17 @@ internal sealed class FigureBook
 
         Pages =
         [
-            .. tab.RootElement.GetProperty("pages").EnumerateArray().Select(p => new FigurePage(p.GetProperty("name").GetString()!,
-                p.GetProperty("view").GetString()!, [.. p.GetProperty("parts").EnumerateArray().Select(id => Index(id.GetString()!))])),
+            .. tab.RootElement.GetProperty("pages").EnumerateArray().Select(p => new FigurePage(p.GetProperty("id").GetString()!,
+                [.. p.GetProperty("parts").EnumerateArray().Select(id => Index(id.GetString()!))])),
         ];
         Picks =
         [
-            new FigurePick("Game", new int[Parts.Count], new int[Parts.Count]),
-            Pick("Refined", figure.RootElement.GetProperty("figures")),
-            .. tab.RootElement.GetProperty("figures").EnumerateArray().Select(f => Pick(f.GetProperty("name").GetString()!, f)),
+            new FigurePick("game", new int[Parts.Count], new int[Parts.Count]),
+            Pick("refined", figure.RootElement.GetProperty("figures")),
+            .. tab.RootElement.GetProperty("figures").EnumerateArray().Select(f => Pick(f.GetProperty("id").GetString()!, f)),
         ];
         _reads = ReadingOrder(Parts);
+        _bones = [.. Parts.SelectMany(p => p.Bones).Select(b => b.Bone).Distinct(StringComparer.Ordinal)];
     }
 
     public IReadOnlyList<FigurePart> Parts { get; }
@@ -72,6 +76,10 @@ internal sealed class FigureBook
         return -1;
     }
 
+    /// <summary>The figure to pick that these values are closest to; the first of several.</summary>
+    public int Nearest(BodyType body, IReadOnlyList<int> values) =>
+        Enumerable.Range(0, Picks.Count).MinBy(i => Picks[i].For(body).Select((v, part) => Math.Abs(v - values[part])).Sum());
+
     /// <summary>The slider values a character's saved sizes stand for, each from -100 to 100.</summary>
     public int[] Values(BodyShape shape)
     {
@@ -86,6 +94,21 @@ internal sealed class FigureBook
             values[part] = (int)Math.Round(Math.Clamp((factor - 1) / amount * 100, Least, Most));
         }
         return values;
+    }
+
+    /// <summary>Whether every bone this book shapes has the size <paramref name="values"/> gives it, with no hand edits.</summary>
+    public bool Matches(BodyShape shape, IReadOnlyList<int> values)
+    {
+        var bones = shape.Proportions?.Bones;
+        foreach (var bone in _bones)
+        {
+            var under = BodyJoints.Under(shape, bone);
+            var size = bones is null ? under : bones.GetValueOrDefault(BodyJoints.NameIn(bones, bone)) ?? under;
+            var (length, thickness) = Size(bone, under, values);
+            if (Math.Abs(size.Length - length) > Close * under.Length || Math.Abs(size.Thickness - thickness) > Close * under.Thickness)
+                return false;
+        }
+        return true;
     }
 
     /// <summary>The shape with these slider values. Only the bones of parts whose value differs from what the shape has are
@@ -103,21 +126,32 @@ internal sealed class FigureBook
             var name = BodyJoints.NameIn(bones, bone);
             var under = BodyJoints.Under(shape, bone);
             var size = bones.GetValueOrDefault(name) ?? under;
-            double length = under.Length, thickness = under.Thickness;
+            var (length, thickness) = Size(bone, under, values);
             bool longer = false, thicker = false;
-            for (var i = 0; i < Parts.Count; i++)
+            foreach (var i in changed)
                 foreach (var b in Parts[i].Bones.Where(b => b.Bone == bone))
                 {
-                    length *= 1 + values[i] / 100.0 * b.Length;
-                    thickness *= 1 + values[i] / 100.0 * b.Thickness;
-                    longer |= changed.Contains(i) && b.Length != 0;
-                    thicker |= changed.Contains(i) && b.Thickness != 0;
+                    longer |= b.Length != 0;
+                    thicker |= b.Thickness != 0;
                 }
-            var now = new BoneSize(longer ? (float)length : size.Length, thicker ? (float)thickness : size.Thickness);
+            var now = new BoneSize(longer ? length : size.Length, thicker ? thickness : size.Thickness);
+            if (name != bone) bones.Remove(bone);
             if (now == under) bones.Remove(name);
             else bones[name] = now;
         }
         return shape with { Proportions = proportions with { Bones = bones } };
+    }
+
+    private (float Length, float Thickness) Size(string bone, BoneSize under, IReadOnlyList<int> values)
+    {
+        double length = under.Length, thickness = under.Thickness;
+        for (var i = 0; i < Parts.Count; i++)
+            foreach (var b in Parts[i].Bones.Where(b => b.Bone == bone))
+            {
+                length *= 1 + values[i] / 100.0 * b.Length;
+                thickness *= 1 + values[i] / 100.0 * b.Thickness;
+            }
+        return ((float)length, (float)thickness);
     }
 
     /// <summary>The nearest value a slider can have.</summary>
@@ -125,9 +159,9 @@ internal sealed class FigureBook
 
     private int Index(string id) => Find(id) is >= 0 and var i ? i : throw new InvalidDataException($"tab.json: no part is called {id}");
 
-    private FigurePick Pick(string name, JsonElement sexes)
+    private FigurePick Pick(string id, JsonElement sexes)
     {
-        return new FigurePick(name, Of("female"), Of("male"));
+        return new FigurePick(id, Of("female"), Of("male"));
 
         int[] Of(string sex)
         {
@@ -160,21 +194,20 @@ internal sealed class FigureBook
         return [.. order];
     }
 
-    private static FigureBook Read() => new(Text("figure.json"), Text("tab.json"));
-
-    internal static string Text(string name)
-    {
-        using var stream = Assets.Open(name);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
+    private static FigureBook Read() => new(OwnFiles.Text("figure.json"), OwnFiles.Text("tab.json"));
 }
 
 /// <summary>The files inside the mod's own assembly.</summary>
-internal static class Assets
+internal static class OwnFiles
 {
     public static Stream Open(string name) =>
         Assembly.GetExecutingAssembly().GetManifestResourceStream(name) ?? throw new FileNotFoundException($"{name} is not in the mod's assembly");
+
+    public static string Text(string name)
+    {
+        using var reader = new StreamReader(Open(name));
+        return reader.ReadToEnd();
+    }
 
     public static byte[] Bytes(string name)
     {

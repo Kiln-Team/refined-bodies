@@ -1,3 +1,25 @@
 {
-  "tab": "Figure"
+  "tab": "Figure",
+  "page": { "figures": "Figures", "torso": "Torso", "arms": "Arms", "head": "Head", "legs": "Legs" },
+  "figure": { "game": "Original", "refined": "Refined", "slender": "Slender", "athletic": "Athletic", "strong": "Strong", "sturdy": "Sturdy" },
+  "part": {
+    "height": "Height", "shoulders": "Shoulders", "chest": "Chest", "waist": "Waist", "hips": "Hips",
+    "arms": "Arms", "armLength": "Arm length", "hands": "Hands",
+    "neck": "Neck", "neckLength": "Neck length", "head": "Head",
+    "thighs": "Thighs", "calves": "Calves", "feet": "Feet", "legLength": "Leg length"
+  },
+  "detail": { "name": "Detail", "noFace": "Detail (none for this face)", "both": "Body and face", "body": "Body only", "face": "Face only", "none": "Off" },
+  "back": "Back to {0}",
+  "keep": "Keep this figure",
+  "note": {
+    "unseen": "The large figure can't show your changes here.",
+    "loading": "Your character is still loading.",
+    "noMod": "This server doesn't have Refined Bodies, so your figure can't be kept here.",
+    "notKept": "Not kept: {0}",
+    "refused": "the server refused the change",
+    "otherMod": "another mod refused the change",
+    "noServer": "the server can't be reached. Try again.",
+    "noReply": "no reply. Reopen this tab to check.",
+    "noDraft": "The figure could not be changed. Try again."
+  }
 }

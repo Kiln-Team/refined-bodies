@@ -11,6 +11,20 @@
     { "id": "female-04", "preset": "65026876", "body": "female", "head": "VC_Body_Head_Female_04_mid_mixed", "jaw": "jaw13" },
     { "id": "male-05", "preset": "2c4f3293", "body": "male", "head": "VC_Body_Head_Male_05_mid_mixed", "jaw": "jaw05" },
     { "id": "male-07", "preset": "d225ffe7", "body": "male", "head": "VC_Body_Head_Male_07_mid_caucasian", "jaw": "jaw07" },
-    { "id": "female-12", "preset": "c7b6cf79", "body": "female", "head": "VC_Body_Head_Female_12_young_caucasian" }
+    { "id": "female-12", "preset": "c7b6cf79", "body": "female", "head": "VC_Body_Head_Female_12_young_caucasian" },
+    { "id": "female-07", "preset": "dc97fda0", "body": "female", "head": "VC_Body_Head_Female_07_young_indian" },
+    { "id": "female-08", "preset": "adb3045f", "body": "female", "head": "VC_Body_Head_Female_08_young_mixed" },
+    { "id": "male-08", "preset": "114be945", "body": "male", "head": "VC_Body_Head_Male_08_mid_indian", "jaw": "jaw08" },
+    { "id": "male-10", "preset": "c812b9f9", "body": "male", "head": "VC_Body_Head_Male_10_young_african", "jaw": "jaw10" },
+    { "id": "female-09", "preset": "fafbadd2", "body": "female", "head": "VC_Body_Head_Female_09_young_mixed", "jaw": "jaw10" },
+    { "id": "male-12", "preset": "485b694f", "body": "male", "head": "VC_Body_Head_Male_12_mid_caucasian", "jaw": "jaw12" },
+    { "id": "female-10", "preset": "9eb7489d", "body": "female", "head": "VC_Body_Head_Female_10_young_caucasian", "jaw": "jaw02" },
+    { "id": "male-11", "preset": "f22172dd", "body": "male", "head": "VC_Body_Head_Male_11_young_indian", "jaw": "jaw11" },
+    { "id": "female-05", "preset": "5f9a3687", "body": "female", "head": "VC_Body_Head_Female_05_elder_indian" },
+    { "id": "male-04", "preset": "fc4cfc5e", "body": "male", "head": "VC_Body_Head_Male_04_elder_caucasian", "jaw": "jaw04" },
+    { "id": "male-06", "preset": "7677f6e8", "body": "male", "head": "VC_Body_Head_Male_06_elder_asian", "jaw": "jaw06" },
+    { "id": "female-06", "preset": "c4bfe5ab", "body": "female", "head": "VC_Body_Head_Female_06_elder_african", "jaw": "jaw01" },
+    { "id": "female-11", "preset": "1cae65bc", "body": "female", "head": "VC_Body_Head_Female_11_elder_caucasian", "jaw": "jaw01" },
+    { "id": "female-13", "preset": "e4ced4ed", "body": "female", "head": "VC_Body_Head_Female_13_mid_asian" }
   ]
 }
