@@ -98,10 +98,10 @@ So far it has been tested in the game on Linux (Proton). It should work the same
 
 ## Good to know
 
-- **Size:** about 1.1 GB to download, about 1.5 GB unpacked. The new pictures of one character take about 230 MB of graphics memory.
+- **Size:** about 1.1 GB to download, and about 4.5 GB of disk space once it is installed. The new pictures of one character take about 230 MB of graphics memory.
 - **Armor:** the game's armor and clothes fit over the new bodies. A few pieces cut it close, and skin can show through in some poses.
 - **Hair:** some styles can dip into a shoulder or a collar in fast turns.
-- **Removing the mod:** your character goes back to the game's body, face and hair. The sizes from the Figure page stay. If you want those gone too, type `/figure off` first.
+- **Removing the mod:** your character goes back to the game's body, face and hair. The sizes from the Figure page stay. If you want those gone too, type `/figure off` first. The prepared models, about 1.9 GB, stay in `kiln/data/refined-bodies` in the game folder. Nothing uses them then, and you can delete that folder.
 
 ## Building and testing from source
 
