@@ -1,0 +1,30 @@
+{
+  "about": "The game's own skin materials of the faces a player can pick, by GUID with the game's names. tools/assemble.py gives them the light under the skin, so that a face without a version of ours matches our neck. Nothing else of them changes.",
+  "materials": {
+    "4d36a5d5-4db8-4339-a90a-fd3623e66b1a": "char_player_female_13_face",
+    "d1555d61-2ed6-41cb-a540-6311cc651983": "char_player_female_face_01_tint",
+    "c69f5061-df9e-439d-b062-1d04e6e83fee": "char_player_female_face_02_tint",
+    "b0546f38-e4cf-442d-a9d8-0f12db3b5a21": "char_player_female_face_03_tint",
+    "f6378cef-9fcf-4e07-a9cb-527b0c793cda": "char_player_female_face_04_tint",
+    "a0000938-cd22-403f-ac56-5b9ea259cc7c": "char_player_female_face_05_tint",
+    "0b22a881-3f0e-4fa0-88c1-aa86589a2804": "char_player_female_face_06_tint",
+    "6b3b8d0c-65b1-4b03-9d0a-a3d026d2d547": "char_player_female_face_07_tint",
+    "afab4512-4639-4935-a247-52dbbda1819a": "char_player_female_face_08",
+    "3c2abbfd-fb7d-4763-9be5-535bdc89fec6": "char_player_female_face_09",
+    "825cc8df-0c37-4dfa-beb3-04964d8f86f1": "char_player_female_face_10_tint",
+    "c1d0d3a3-2624-4ee0-a1c6-250578b73d23": "char_player_female_face_11_tint",
+    "497823b7-31ae-4bae-abd0-4fb48b8124b6": "char_player_female_face_12_tint",
+    "e91ab078-94e4-4c3d-a98f-1bbfb0b9deb4": "char_player_male_face_01_tint",
+    "b62bf625-0c91-47ab-ae6f-d5dec9622616": "char_player_male_face_02_tint",
+    "4bada85d-ac10-4280-896a-70aaa95090ca": "char_player_male_face_03_tint",
+    "7582bc03-e55c-4112-a5dd-edeadcc8cba8": "char_player_male_face_04_tint",
+    "9f44f25a-bc9e-427f-bbd2-580832eb1432": "char_player_male_face_05_tint",
+    "a755e300-bd2e-4230-bd56-a983f9d5edb7": "char_player_male_face_06_tint",
+    "a2b4c743-ce38-4d57-beba-cac66234d260": "char_player_male_face_07_tint",
+    "d995b53e-f450-49a2-a461-914902002ac5": "char_player_male_face_08_tint",
+    "90802657-9546-4e26-ae33-7a434c8084bd": "char_player_male_face_09_tint",
+    "4ccb1e97-cec6-46f7-bedc-492c4fa1de51": "char_player_male_face_10_tint",
+    "a72ad631-6100-42d2-a9af-b94cc9604968": "char_player_male_face_11_tint",
+    "9a597326-0abe-48f9-b8a4-e57c07fa92da": "char_player_male_face_12"
+  }
+}

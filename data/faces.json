@@ -1,0 +1,16 @@
+{
+  "about": "The faces of the game that have a new version of ours: one row each. id: our body part is called head-<id> (IDS.md, never rename one). preset: the game's preset that wears the face, the only one a player can pick with it. The mod puts ours on whoever wears that face; tools/assemble.py says where the model comes from. head: the game's own head of that preset. Kiln keeps it as our part's stand-in once the mod is gone. jaw: that head's jaw shape, which beards follow; no jaw where the game's head has none. All three read from the game's own data (its preset collection and head items), never derived. A row without a model in the package does nothing.",
+  "faces": [
+    { "id": "female-01", "preset": "4275c6ca", "body": "female", "head": "VC_Body_Head_Female_01_young_caucasian", "jaw": "jaw13" },
+    { "id": "male-01", "preset": "8dda1c5c", "body": "male", "head": "VC_Body_Head_Male_01_young_caucasian", "jaw": "jaw01" },
+    { "id": "male-09", "preset": "661de1ac", "body": "male", "head": "VC_Body_Head_Male_09_young_caucasian", "jaw": "jaw09" },
+    { "id": "male-02", "preset": "2ef888a3", "body": "male", "head": "VC_Body_Head_Male_02_young_african", "jaw": "jaw02" },
+    { "id": "female-02", "preset": "7f8e9180", "body": "female", "head": "VC_Body_Head_Female_02_young_african", "jaw": "jaw01" },
+    { "id": "male-03", "preset": "2054739d", "body": "male", "head": "VC_Body_Head_Male_03_young_asian", "jaw": "jaw03" },
+    { "id": "female-03", "preset": "a732db5f", "body": "female", "head": "VC_Body_Head_Female_03_young_asian", "jaw": "jaw02" },
+    { "id": "female-04", "preset": "65026876", "body": "female", "head": "VC_Body_Head_Female_04_mid_mixed", "jaw": "jaw13" },
+    { "id": "male-05", "preset": "2c4f3293", "body": "male", "head": "VC_Body_Head_Male_05_mid_mixed", "jaw": "jaw05" },
+    { "id": "male-07", "preset": "d225ffe7", "body": "male", "head": "VC_Body_Head_Male_07_mid_caucasian", "jaw": "jaw07" },
+    { "id": "female-12", "preset": "c7b6cf79", "body": "female", "head": "VC_Body_Head_Female_12_young_caucasian" }
+  ]
+}

@@ -1,0 +1,11 @@
+name: Wish
+description: A face, a hairstyle, a slider or something else you would like to have.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What you would like
+      description: For a face or a hairstyle, name its number in the game's list. Pictures are welcome.
+    validations:
+      required: true

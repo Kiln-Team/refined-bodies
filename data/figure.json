@@ -1,0 +1,24 @@
+{
+  "about": "One slider per part, -100 to 100, 0 = the game's body. A bone's length and thickness factor = 1 + slider/100 * amount; parts that share a bone multiply. 'amounts' is the same for everybody, 'figures' are sets of slider values. The body builder tunes the figures, the barber mod reads this file.",
+  "amounts": {
+    "shoulders": { "Shoulders": [0.26, 0.24] },
+    "chest": { "j14": [0, 0.2], "j15": [0, 0.2] },
+    "waist": { "j11": [0, 0.24], "j12": [0, 0.3], "j13": [0, 0.3] },
+    "hips": { "Hips": [0, 0.15] },
+    "arms": { "Arms": [0.04, 0.36] },
+    "hands": { "Hands": [0.06, 0.2] },
+    "thighs": { "j2": [0, 0.24], "j6": [0, 0.24] },
+    "calves": { "j3": [0, 0.26], "j7": [0, 0.26] },
+    "feet": { "j4": [0.12, 0.24], "j8": [0.12, 0.24], "Feet": [0, 0.24] },
+    "neck": { "Neck": [0, 0.4] },
+    "neckLength": { "Neck": [0.35, 0] },
+    "head": { "Head": [0.16, 0.16] },
+    "legLength": { "j2": [0.14, 0], "j3": [0.14, 0], "j6": [0.14, 0], "j7": [0.14, 0] },
+    "armLength": { "Arms": [0.1, 0] },
+    "height": { "Hips": [0.1, 0.1], "j10": [0.1, 0.1], "j11": [0.1, 0.1], "j12": [0.1, 0.1], "j13": [0.1, 0.1], "j14": [0.1, 0.1], "j15": [0.1, 0.1], "j98": [0.1, 0.1], "j99": [0.1, 0.1], "Shoulders": [0.1, 0.1], "Neck": [0.1, 0.1], "Head": [0.1, 0.1], "Arms": [0.1, 0.1], "Hands": [0.1, 0.1], "j2": [0.1, 0.1], "j3": [0.1, 0.1], "j4": [0.1, 0.1], "j6": [0.1, 0.1], "j7": [0.1, 0.1], "j8": [0.1, 0.1], "Feet": [0.1, 0.1] }
+  },
+  "figures": {
+    "female": { "shoulders": -24, "chest": 21, "waist": 21, "hips": 74, "arms": -14, "hands": -20, "thighs": -13, "calves": 34, "feet": -53, "neck": -35, "neckLength": -40, "head": 26, "legLength": 79, "armLength": 50, "height": -40 },
+    "male": { "shoulders": 24, "chest": 12, "waist": -14, "arms": 0, "calves": 2, "neck": 0, "head": -9, "armLength": 0 }
+  }
+}

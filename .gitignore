@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+look/
+TestResults/
+.nuget-packages/
+*.binlog
+# taken out of a released package by tools/from_package.py
+/blocks/
+/models/
+/textures/
+/assets/

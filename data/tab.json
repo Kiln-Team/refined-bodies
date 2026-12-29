@@ -1,0 +1,27 @@
+{
+  "about": "What the tab shows: its pages, the parts' names, and the figures one can pick beside the game's body and the refined one of figure.json. A part a figure doesn't name is 0.",
+  "names": {
+    "shoulders": "Shoulders", "chest": "Chest", "waist": "Waist", "hips": "Hips", "arms": "Arms", "armLength": "Arm length", "hands": "Hands",
+    "thighs": "Thighs", "calves": "Calves", "feet": "Feet", "neck": "Neck", "neckLength": "Neck length", "head": "Head", "legLength": "Leg length", "height": "Height"
+  },
+  "pages": [
+    { "name": "Torso", "view": "torso", "parts": ["height", "shoulders", "chest", "waist", "hips"] },
+    { "name": "Arms", "view": "upper", "parts": ["arms", "armLength", "hands"] },
+    { "name": "Head", "view": "head", "parts": ["neck", "neckLength", "head"] },
+    { "name": "Legs", "view": "legs", "parts": ["thighs", "calves", "feet", "legLength"] }
+  ],
+  "figures": [
+    { "name": "Slender",
+      "female": { "shoulders": -85, "chest": -50, "waist": -70, "hips": 20, "arms": -75, "hands": -45, "thighs": -60, "calves": -65, "feet": -45, "neck": -55, "neckLength": -25, "head": 0, "legLength": 50 },
+      "male": { "shoulders": -30, "chest": -55, "waist": -60, "hips": -40, "arms": -60, "hands": -30, "thighs": -55, "calves": -45, "feet": -20, "neck": -45, "head": -5, "legLength": 35 } },
+    { "name": "Athletic",
+      "female": { "shoulders": -35, "chest": -15, "waist": -55, "hips": 50, "arms": 5, "hands": -30, "thighs": 5, "calves": -10, "feet": -25, "neck": -30, "neckLength": -40, "head": 0, "legLength": 30 },
+      "male": { "shoulders": 35, "chest": 30, "waist": -45, "hips": -15, "arms": 25, "hands": 5, "thighs": 20, "calves": 15, "feet": 5, "neck": 15, "head": -10, "legLength": 25 } },
+    { "name": "Strong",
+      "female": { "shoulders": -15, "chest": 5, "waist": -30, "hips": 70, "arms": 35, "hands": -10, "thighs": 35, "calves": 20, "feet": -15, "neck": -5, "neckLength": -40, "head": 0, "legLength": 10 },
+      "male": { "shoulders": 60, "chest": 65, "waist": -10, "hips": 10, "arms": 70, "hands": 25, "thighs": 50, "calves": 40, "feet": 15, "neck": 55, "head": -10, "legLength": 0 } },
+    { "name": "Sturdy",
+      "female": { "shoulders": -60, "chest": 15, "waist": -10, "hips": 95, "arms": -5, "hands": -10, "thighs": 55, "calves": 15, "feet": -20, "neck": -15, "neckLength": -55, "head": 5, "legLength": -10 },
+      "male": { "shoulders": 5, "chest": 55, "waist": 85, "hips": 70, "arms": 40, "hands": 20, "thighs": 50, "calves": 40, "feet": 15, "neck": 40, "head": 0, "legLength": -25 } }
+  ]
+}

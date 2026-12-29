@@ -1,0 +1,38 @@
+<Project Sdk="Kiln.Sdk/0.2.0-dev.33.42">
+  <!-- Refined Bodies for Kiln 0.2.0-dev.33.42 or newer.
+         dotnet test tests/Offline -c Release
+         python3 tools/from_package.py refined-bodies-X.Y.Z.kiln      (the models and pictures, once)
+         dotnet build -c Release -t:KilnPack -p:KilnPackageOutputPath=dist/
+  -->
+  <PropertyGroup>
+    <KilnModId>refined-bodies</KilnModId>
+    <KilnModName>Refined Bodies</KilnModName>
+    <Version>0.3.0</Version>
+    <Description>Shape your character's figure in the barber and in the character creator: pick a figure or set shoulders, chest, waist, hips, arms, legs and more with sliders, and see it drawn while you do. Armor follows the figure.</Description>
+    <Authors>Felup</Authors>
+    <AssemblyName>RefinedBodies</AssemblyName>
+    <RootNamespace>RefinedBodies</RootNamespace>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <KilnSide>both</KilnSide>
+    <!-- Kiln itself shows figures to players without the mod. Body models can't be sent: with some in the package, every player
+         needs the mod. -->
+    <KilnClients>none</KilnClients>
+    <KilnClients Condition="Exists('blocks')">mod</KilnClients>
+    <KilnServices>Blocks;Chat;Client;Network;Players;Saves;Ui;Visuals</KilnServices>
+    <KilnGameIds>None</KilnGameIds>
+    <Nullable>enable</Nullable>
+    <!-- KILNX037: the barber's and creator's tabs and the body's shape are Kiln's experimental character API -->
+    <NoWarn>$(NoWarn);KILNX037</NoWarn>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**;tools/**;lab/**;stage*/**" />
+    <None Remove="tests/**;tools/**;dist/**;look/**;lab/**;stage*/**;data/**" />
+    <EmbeddedResource Include="data/*" LogicalName="%(Filename)%(Extension)" />
+    <None Include="LICENSE;CREDITS.md;README.md" CopyToOutputDirectory="PreserveNewest" />
+    <KilnDependency Include="kiln" Version="&gt;=0.2.0-dev.33.42" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RefinedBodies.Offline" />
+  </ItemGroup>
+</Project>

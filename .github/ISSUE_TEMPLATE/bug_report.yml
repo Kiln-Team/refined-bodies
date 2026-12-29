@@ -1,0 +1,48 @@
+name: Problem
+description: Something looks wrong, or the mod does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. A picture helps most, one from the front and one from the side.
+    validations:
+      required: true
+  - type: input
+    id: character
+    attributes:
+      label: The character
+      description: Woman or man, the number of the face and of the hairstyle in the game's list, and what they wear.
+      placeholder: Woman, face 1, hairstyle 10, Guard armor
+  - type: input
+    id: figure
+    attributes:
+      label: The figure
+      description: What you picked in the Figure tab, and which sliders you moved.
+      placeholder: Athletic, Waist -40
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Refined Bodies and Kiln (both are in kiln/logs/kiln.log).
+      placeholder: Refined Bodies 0.3.5, Kiln 0.2.0-dev.33.42
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      options:
+        - Single player
+        - Co-op, as the host
+        - Co-op, as a guest
+        - Dedicated server
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: kiln.log
+      description: Attach `kiln/logs/kiln.log` (drag the file here), or paste the lines around the problem. Check it for anything you would rather not share.
+      render: text

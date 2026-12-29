@@ -1,0 +1,261 @@
+{
+  "about": "The figures earlier versions called Refined, as they shipped. A character that wears one of them unchanged gets today's. Never edit: these are sizes saved with players' characters. With a new Refined, add the one before.",
+  "versions": {
+    "0.1.0": {
+      "amounts": {
+        "shoulders": {
+          "Shoulders": [0.16, 0.24]
+        },
+        "chest": {
+          "j14": [0, 0.2],
+          "j15": [0, 0.2]
+        },
+        "waist": {
+          "j11": [0, 0.24],
+          "j12": [0, 0.3],
+          "j13": [0, 0.3]
+        },
+        "hips": {
+          "Hips": [0, 0.15]
+        },
+        "arms": {
+          "Arms": [0.04, 0.36]
+        },
+        "hands": {
+          "Hands": [0.06, 0.2]
+        },
+        "thighs": {
+          "j2": [0, 0.24],
+          "j6": [0, 0.24]
+        },
+        "calves": {
+          "j3": [0, 0.26],
+          "j7": [0, 0.26]
+        },
+        "feet": {
+          "j4": [0.12, 0.24],
+          "j8": [0.12, 0.24],
+          "Feet": [0, 0.24]
+        },
+        "neck": {
+          "Neck": [-0.08, 0.32]
+        },
+        "head": {
+          "Head": [0.16, 0.16]
+        },
+        "legLength": {
+          "j2": [0.1, 0],
+          "j3": [0.1, 0],
+          "j6": [0.1, 0],
+          "j7": [0.1, 0]
+        }
+      },
+      "figures": {
+        "female": {
+          "shoulders": -30,
+          "chest": -42,
+          "waist": -40,
+          "hips": -1,
+          "arms": -42,
+          "hands": -42,
+          "thighs": -28,
+          "calves": -38,
+          "feet": -45,
+          "neck": -34,
+          "head": -10
+        },
+        "male": {
+          "shoulders": 35,
+          "chest": 12,
+          "waist": -14,
+          "arms": 0,
+          "calves": 2,
+          "neck": 0,
+          "head": -9
+        }
+      }
+    },
+    "0.1.1": {
+      "amounts": {
+        "shoulders": {
+          "Shoulders": [0.26, 0.24]
+        },
+        "chest": {
+          "j14": [0, 0.2],
+          "j15": [0, 0.2]
+        },
+        "waist": {
+          "j11": [0, 0.24],
+          "j12": [0, 0.3],
+          "j13": [0, 0.3]
+        },
+        "hips": {
+          "Hips": [0, 0.15]
+        },
+        "arms": {
+          "Arms": [0.04, 0.36]
+        },
+        "hands": {
+          "Hands": [0.06, 0.2]
+        },
+        "thighs": {
+          "j2": [0, 0.24],
+          "j6": [0, 0.24]
+        },
+        "calves": {
+          "j3": [0, 0.26],
+          "j7": [0, 0.26]
+        },
+        "feet": {
+          "j4": [0.12, 0.24],
+          "j8": [0.12, 0.24],
+          "Feet": [0, 0.24]
+        },
+        "neck": {
+          "Neck": [0, 0.32]
+        },
+        "neckLength": {
+          "Neck": [0.35, 0]
+        },
+        "head": {
+          "Head": [0.16, 0.16]
+        },
+        "legLength": {
+          "j2": [0.1, 0],
+          "j3": [0.1, 0],
+          "j6": [0.1, 0],
+          "j7": [0.1, 0]
+        }
+      },
+      "figures": {
+        "female": {
+          "shoulders": -50,
+          "chest": -27,
+          "hips": 58,
+          "waist": -24,
+          "arms": -26,
+          "hands": -42,
+          "thighs": -30,
+          "calves": -16,
+          "feet": -38,
+          "neck": -46,
+          "neckLength": -52,
+          "head": 8,
+          "legLength": 26
+        },
+        "male": {
+          "shoulders": 24,
+          "chest": 12,
+          "waist": -14,
+          "arms": 0,
+          "calves": 2,
+          "neck": 0,
+          "head": -9
+        }
+      }
+    },
+    "0.2.2": {
+      "amounts": {
+        "shoulders": {
+          "Shoulders": [0.26, 0.24]
+        },
+        "chest": {
+          "j14": [0, 0.2],
+          "j15": [0, 0.2]
+        },
+        "waist": {
+          "j11": [0, 0.24],
+          "j12": [0, 0.3],
+          "j13": [0, 0.3]
+        },
+        "hips": {
+          "Hips": [0, 0.15]
+        },
+        "arms": {
+          "Arms": [0.04, 0.36]
+        },
+        "hands": {
+          "Hands": [0.06, 0.2]
+        },
+        "thighs": {
+          "j2": [0, 0.24],
+          "j6": [0, 0.24]
+        },
+        "calves": {
+          "j3": [0, 0.26],
+          "j7": [0, 0.26]
+        },
+        "feet": {
+          "j4": [0.12, 0.24],
+          "j8": [0.12, 0.24],
+          "Feet": [0, 0.24]
+        },
+        "neck": {
+          "Neck": [0, 0.4]
+        },
+        "neckLength": {
+          "Neck": [0.35, 0]
+        },
+        "head": {
+          "Head": [0.16, 0.16]
+        },
+        "legLength": {
+          "j2": [0.14, 0],
+          "j3": [0.14, 0],
+          "j6": [0.14, 0],
+          "j7": [0.14, 0]
+        },
+        "height": {
+          "Hips": [0.1, 0.1],
+          "j10": [0.1, 0.1],
+          "j11": [0.1, 0.1],
+          "j12": [0.1, 0.1],
+          "j13": [0.1, 0.1],
+          "j14": [0.1, 0.1],
+          "j15": [0.1, 0.1],
+          "j98": [0.1, 0.1],
+          "j99": [0.1, 0.1],
+          "Shoulders": [0.1, 0.1],
+          "Neck": [0.1, 0.1],
+          "Head": [0.1, 0.1],
+          "Arms": [0.1, 0.1],
+          "Hands": [0.1, 0.1],
+          "j2": [0.1, 0.1],
+          "j3": [0.1, 0.1],
+          "j4": [0.1, 0.1],
+          "j6": [0.1, 0.1],
+          "j7": [0.1, 0.1],
+          "j8": [0.1, 0.1],
+          "Feet": [0.1, 0.1]
+        }
+      },
+      "figures": {
+        "female": {
+          "shoulders": -24,
+          "chest": 21,
+          "waist": 21,
+          "hips": 74,
+          "arms": -14,
+          "hands": -20,
+          "thighs": -13,
+          "calves": 34,
+          "feet": -53,
+          "neck": -35,
+          "neckLength": -40,
+          "head": 26,
+          "legLength": 79,
+          "height": -40
+        },
+        "male": {
+          "shoulders": 24,
+          "chest": 12,
+          "waist": -14,
+          "arms": 0,
+          "calves": 2,
+          "neck": 0,
+          "head": -9
+        }
+      }
+    }
+  }
+}
