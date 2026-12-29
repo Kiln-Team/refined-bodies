@@ -19,14 +19,14 @@ body:
     id: figure
     attributes:
       label: The figure
-      description: What you picked in the Figure tab, and which sliders you moved.
-      placeholder: Athletic, Waist -40
+      description: What you picked on the Figure page, which sliders you moved, and what Detail says.
+      placeholder: Athletic, Waist -40, Detail Body and face
   - type: input
     id: versions
     attributes:
       label: Versions
       description: Refined Bodies and Kiln (both are in kiln/logs/kiln.log).
-      placeholder: Refined Bodies 0.3.5, Kiln 0.2.0-dev.33.42
+      placeholder: Refined Bodies 1.0.0, Kiln 0.2.0-dev.33.43
     validations:
       required: true
   - type: dropdown
