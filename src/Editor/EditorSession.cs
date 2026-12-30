@@ -325,7 +325,10 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
         lock (_gate)
         {
             if (_where is Where.Closed or Where.Creator || _saved is null) return;
+            // The event may come some pictures after the draft: Follow has then written the picked figure into it once more.
+            var ours = _drafted;
             Restore(look);
+            if (ours is not null && ours != look.Shape && game.Draft is { } draft && draft.Shape == ours) game.SetDraft(draft with { Shape = look.Shape });
             Show();
         }
     }

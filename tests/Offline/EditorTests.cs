@@ -837,6 +837,32 @@ public sealed class EditorTests
         Assert.True(game.WearsNewFace);
     }
 
+    // Kiln puts the draft back at once, but its event may come some pictures later.
+    [Theory]
+    [InlineData((int)Where.OwnWorld)]
+    [InlineData((int)Where.Server)]
+    public void Barber_reset_whose_event_comes_late_leaves_no_picked_figure_in_the_draft(int where)
+    {
+        var opened = Faces.Hers;
+        var game = new Game { Draft = opened, KilnKeepsServerDrafts = true };
+        var tab = game.Open((Where)where);
+        game.Answer();
+        tab.Pick(2);
+        game.Draft = game.Draft! with { Preset = Faces.His.Preset };
+        tab.Follow();
+
+        game.Draft = opened;
+        tab.Follow();
+        tab.Reset(opened);
+        tab.Follow();
+        Assert.Equal(opened, game.Draft);
+        Assert.False(game.Shown.Unsaved);
+
+        tab.Close(applied: true, Guid.Empty);
+        Assert.Empty(game.Worn);
+        Assert.Empty(game.Marks);
+    }
+
     // The draft doesn't change with "Detail" on the opening face, so nothing but the event tells of a Reset there.
     [Theory]
     [InlineData((int)Where.OwnWorld, true)]
