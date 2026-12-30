@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.2
+
+- Her neck is smooth now, without the ridge below the jaw.
+- The line across her ribs, just below her top, is gone.
+- Face no. 3 has bigger eyes now, as in the original game.
+- The barber's Reset button takes back a picked figure reliably.
+
 ## 1.0.1
 
 Faces no. 1, 9 and 21 (three men) have bigger eyes now, as in the original game. They were too small before.

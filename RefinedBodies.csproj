@@ -7,7 +7,7 @@
   <PropertyGroup>
     <KilnModId>refined-bodies</KilnModId>
     <KilnModName>Refined Bodies</KilnModName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Description>High resolution bodies, faces and hair for your character: a new body for women and one for men, a finer version of each of the game's 25 faces, new models for all 39 hairstyles and 13 beards, and loose hair that swings. Pick one of six figures or shape your own with 15 sliders in the character creator and at the barber. It stays the character you made, and armor follows the figure.</Description>
     <Authors>Felup</Authors>
     <AssemblyName>RefinedBodies</AssemblyName>
