@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.1
+
+Faces no. 1, 9 and 21 (three men) have bigger eyes now, as in the original game. They were too small before.
+
 ## 1.0.0
 
 The first public version. Needs Kiln 0.2.0-dev.33.43 or newer, on the server and for every player.
