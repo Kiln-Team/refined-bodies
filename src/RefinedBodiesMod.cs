@@ -6,6 +6,7 @@ using Kiln;
 using RefinedBodies.Editor;
 using RefinedBodies.Figure;
 using RefinedBodies.Net;
+using Limits = RefinedBodies.Net.Limits;
 
 namespace RefinedBodies;
 
@@ -102,6 +103,26 @@ public sealed class RefinedBodiesMod : Mod
         _editor?.Closed();
     }
 
+    [Subscribe]
+    private void OnLookDisplaying(CharacterLookDisplayingEvent e)
+    {
+        SkinLight? saved = e.TryGetCarried<LightChoice>(LightChoice.Key, out var lc) &&
+                           Enum.TryParse<SkinLight>(lc.Light, out var parsed) && Enum.IsDefined(parsed) ? parsed : null;
+        var (wantBody, wantFace, light) = Displayed(
+            e.TryGetCarried<BodyChoice>(BodyChoice.Key, out var bc) ? bc.On : null,
+            e.TryGetCarried<BodyChoice>(BodyChoice.FaceKey, out var fc) ? fc.On : null,
+            saved, _editor?.Pending(e.CharacterId), _settings?.Value ?? new ServerSettings());
+        var next = NewFace.OfThisMod.Put(NewBody.OfThisMod.Put(e.Look, wantBody, light), wantFace, light);
+        next = ContourBook.SyncMirrors(next);
+        if (next != e.Look) e.Look = next;
+    }
+
+    /// <summary>What a character wears in the main menu, as the next world will dress it (<see cref="ServerPart"/>): its saved choice, then the one made in
+    /// the creator that no world has taken yet, then the settings.</summary>
+    internal static (bool Body, bool Face, SkinLight Light) Displayed(bool? body, bool? face, SkinLight? light, Choice? pending, ServerSettings defaults) =>
+        (body ?? pending?.NewBody ?? defaults.NewBodyForEverybody, face ?? pending?.NewFace ?? defaults.NewFaceForEverybody,
+            light ?? pending?.Light ?? SkinLight.On);
+
     // The look can arrive before the character file. Kiln scans every 25 steps and accepts imports for
     // 15 seconds. A successful import releases the wait early. A tie or empty offer raises no event.
     private const int ImportWindowSeconds = 17;
@@ -189,7 +210,7 @@ public sealed class RefinedBodiesMod : Mod
     internal static bool WaitForPeer(bool local, bool imports, NetPeerState? state, bool hasCharacterChannel) =>
         local ? imports : state is null or NetPeerState.Connecting || (imports && state == NetPeerState.Ready && hasCharacterChannel);
 
-    [Command("figure", Description = "your character's figure: /figure for the refined one, /figure off for the game's body, /figure body on or off for the detailed body, /figure face on or off for the detailed face, /figure skinlight on, off or strong for the light under the skin, /figure strong, /figure waist -40")]
+    [Command("figure", Description = "your character's figure and contours: /figure for the refined one, /figure off for the game's body, /figure body on|off, /figure face on|off, /figure skinlight on|off|strong, /figure strong, /figure waist -40, /figure breastSize 50, /figure glutes 30")]
     private void Figure(CommandContext c, string? what = null, string? number = null, string? last = null)
     {
         if (!c.Source.IsPlayer) throw new CommandException("/figure changes the body of the player who types it");

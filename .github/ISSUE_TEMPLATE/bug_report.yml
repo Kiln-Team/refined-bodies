@@ -26,7 +26,7 @@ body:
     attributes:
       label: Versions
       description: Refined Bodies and Kiln (both are in kiln/logs/kiln.log).
-      placeholder: Refined Bodies 1.0.2, Kiln 0.2.0-dev.33.44
+      placeholder: Refined Bodies 1.1.0, Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1)
     validations:
       required: true
   - type: dropdown

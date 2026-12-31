@@ -113,11 +113,13 @@ public sealed class PendingChoicesTests
             using (var game = new LiveEditorGame(Book, server, client, dir))
             {
                 game.Remember(third, Choice.None with { NewFace = false });
+                Assert.Equal((false, false, null), (game.Pending(first)?.NewBody, game.Pending(third)?.NewFace, game.Pending(Guid.NewGuid())));
                 world.Reset(first, new CharacterLook());
                 game.Step();
                 while (client.Asks.TryDequeue(out var ask)) game.OnHas(server.Answer(ask, Player));
                 Assert.False(world.BodySwitch);
                 Assert.Null(world.Current!.Part(BodyPartSlot.Chest));
+                Assert.Null(game.Pending(first));       // that world has taken it
             }
             Assert.Contains(third.ToString(), File.ReadAllText(file));
             Assert.DoesNotContain(first.ToString(), File.ReadAllText(file));

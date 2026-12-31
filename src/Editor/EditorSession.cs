@@ -22,7 +22,7 @@ internal enum Where
 
 /// <summary>How a character is, as far as the one who keeps it says. <paramref name="Shape"/> null: only the values are known
 /// (a server doesn't send the rest). <paramref name="Light"/> null: not known from the answer.</summary>
-internal sealed record Known(int[] Values, bool NewBody, bool NewFace, BodyShape? Shape, string Refused = "", SkinLight? Light = null);
+internal sealed record Known(int[] Values, bool NewBody, bool NewFace, BodyShape? Shape, string Refused = "", SkinLight? Light = null, int[]? Contours = null);
 
 /// <summary>What the tab asks of the game and of the network. Any thread; no answer comes back inside the call.</summary>
 internal interface IEditorGame
@@ -38,8 +38,8 @@ internal interface IEditorGame
     /// <summary>Asks the one who keeps the character how it is. False: nobody there can answer.</summary>
     bool Ask(Where where, Action<Known> answer);
 
-    /// <summary>Has the character shaped now. False: it could not be sent.</summary>
-    bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer);
+    /// <summary>Has the character shaped now, own-bone contours included. False: it could not be sent.</summary>
+    bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer);
 
     /// <summary>The player chose a body model for a character that isn't in a world yet.</summary>
     void Remember(Guid character, Choice choice);
@@ -67,7 +67,7 @@ internal interface IEditorGame
 /// <param name="Figure">Which of the book's figures a slider goes back to: the last one picked, or the nearest.</param>
 /// <param name="FaceFits">Whether the face on the screen has a version of ours.</param>
 internal sealed record TabState(Where Where, BodyType Body, BodyShape Shape, int[] Values, int Figure, int Page, bool Ready,
-    bool Unsaved, bool? NewBody, bool? NewFace, bool FaceFits, string Note);
+    bool Unsaved, bool? NewBody, bool? NewFace, bool FaceFits, string Note, int[]? Contours = null);
 
 /// <summary>The tab's rules: what a click changes, and when a character is touched. Callbacks may come from any thread.</summary>
 internal sealed class EditorSession(FigureBook book, IEditorGame game)
@@ -77,6 +77,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
     private Where _where;
     private BodyShape _shape = BodyShape.Normal;
     private int[] _values = new int[book.Parts.Count];
+    private int[] _contours = ContourBook.Zero();
     private bool _newBody, _newFace, _ready, _bodyTouched, _faceTouched, _figureTouched, _askAgain;
     private bool _switched;                 // "Detail" was clicked on this visit
     private CharacterLook? _preview;
@@ -119,6 +120,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
             _face = draft?.Preset;
             _shape = draft?.Shape ?? BodyShape.Normal;
             _values = book.Values(_shape);
+            _contours = ContourBook.Values(_shape);
             _ready = where == Where.Creator;
             _figure = _ready ? book.Nearest(_body, _values) : null;
             if (where == Where.Creator)
@@ -196,7 +198,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
             {
                 // Only a draft Kiln drops needs the numbers. A kept one still needs the choice mark, including Game at an existing zero.
                 var send = _figureTouched && (_drafted is null || !game.KilnKeepsDraft(where));
-                game.Wear(where, send ? _values : null, Chosen, _ => { });
+                game.Wear(where, send ? _values : null, send ? _contours : null, Chosen, _ => { });
             }
         }
     }
@@ -205,7 +207,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
     {
         lock (_gate)
         {
-            if (_where == Where.Closed || page < 0 || page > book.Pages.Count) return;
+            if (_where == Where.Closed || page < 0 || page > book.Pages.Count + 1) return;
             _page = page;
             Show();
         }
@@ -216,6 +218,19 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
         _pick = null;
         _figureTouched = true;
         _values[part] = FigureBook.Snap(value);
+    });
+
+    public void SlideContour(int part, float value) => Change(() =>
+    {
+        _figureTouched = true;
+        _contours[part] = FigureBook.Snap(value);
+    });
+
+    public void ResetContours(IReadOnlyList<int> parts) => Change(() =>
+    {
+        if (parts.All(p => _contours[p] == 0)) return;
+        foreach (var part in parts) _contours[part] = 0;
+        _figureTouched = true;
     });
 
     public void Pick(int pick) => Change(() =>
@@ -256,7 +271,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
             {
                 var visit = _visit;
                 _ready = false;
-                if (!game.Wear(_where, _figureTouched ? _values : null, Chosen, known => Learn(visit, known)))
+                if (!game.Wear(_where, _figureTouched ? _values : null, _figureTouched ? _contours : null, Chosen, known => Learn(visit, known)))
                 {
                     _ready = true;
                     _note = NotKept(Words.Of("note.noServer"));
@@ -307,7 +322,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
                 _hasOtherDraft = true;
                 _shape = Merge(_shape, look.Shape);
             }
-            _drafted = book.With(_shape, _values);
+            _drafted = CurrentShape();
             look = look with { Shape = _drafted };
         }
         // Only a bare draft gets our parts; on the barber's opening face the character's held parts aren't in it, so switches go with Wear.
@@ -338,8 +353,9 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
         var saved = _saved!;
         _shown = look;
         _body = look.Body;
-        _shape = saved.Shape ?? book.With(look.Shape, saved.Values);
+        _shape = saved.Shape ?? ContourBook.With(book.With(look.Shape, saved.Values), saved.Contours ?? ContourBook.Values(look.Shape));
         _values = [.. saved.Values];
+        _contours = saved.Contours is { Length: > 0 } sc ? [.. sc] : ContourBook.Values(_shape);
         _pick = _savedPick is { } pick && _values.AsSpan().SequenceEqual(book.Picks[pick].For(_body)) ? pick : null;
         _figure = _savedFigure ?? book.Nearest(_body, _values);
         _newBody = saved.NewBody;
@@ -368,11 +384,20 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
                 Feet = p.Feet ?? previous.Feet, Bones = bones,
             };
         }
+        // One that still has the figure was made from the whole shape: a bone it doesn't name was taken off there.
+        var whole = saved.Proportions is not null && draft.Proportions == saved.Proportions;
+        var ownBones = whole ? draft.OwnBones : saved.OwnBones;
+        if (!whole && draft.OwnBones.Count > 0)
+        {
+            var mergedOwn = new Dictionary<string, BoneAdjustment>(saved.OwnBones, StringComparer.Ordinal);
+            foreach (var (k, v) in draft.OwnBones) mergedOwn[k] = v;
+            ownBones = mergedOwn;
+        }
         return draft with
         {
             Height = draft.Height == 1 ? saved.Height : draft.Height, Width = draft.Width ?? saved.Width,
             Camera = draft.Camera ?? saved.Camera, Colliders = draft.Colliders ?? saved.Colliders, Labels = draft.Labels ?? saved.Labels,
-            Step = draft.Step ?? saved.Step, Proportions = p ?? saved.Proportions,
+            Step = draft.Step ?? saved.Step, Proportions = p ?? saved.Proportions, OwnBones = ownBones,
         };
     }
 
@@ -392,11 +417,14 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
                 // A server sends only slider numbers; Kiln puts the real shape into the draft before we write one.
                 var draft = game.KilnKeepsDraft(_where) ? game.Draft?.Shape : null;
                 var fromDraft = known.Shape is null && _figure is null && _drafted is null && draft is not null;
-                _shape = known.Shape ?? book.With(fromDraft ? draft! : _shape, known.Values);
+                var baseShape = known.Shape ?? book.With(fromDraft ? draft! : _shape, known.Values);
+                if (known.Shape is null && known.Contours is { Length: > 0 }) baseShape = ContourBook.With(baseShape, known.Contours);
+                _shape = baseShape;
                 if (!fromDraft && draft is not null && draft != _drafted) _shape = Merge(_shape, draft);
                 if (known.Refused.Length == 0 || !Unsaved)
                 {
                     var values = book.Values(_shape);
+                    var contours = known.Contours is { Length: > 0 } kc ? [.. kc] : ContourBook.Values(_shape);
                     _pick ??= SavedPick(_shape, _openedBody ?? _body);
                     if (_pick is { } pick && !values.AsSpan().SequenceEqual(book.Picks[pick].For(_body)))
                     {
@@ -405,6 +433,7 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
                         else _pick = null;
                     }
                     _values = values;
+                    _contours = contours;
                     _figure = _pick ?? _figure ?? book.Nearest(_body, _values);
                     _savedPick = _pick;
                     _savedFigure = _figure;
@@ -443,13 +472,15 @@ internal sealed class EditorSession(FigureBook book, IEditorGame game)
         game.Preview(shown);
     }
 
+    private BodyShape CurrentShape() => ContourBook.With(book.With(_shape, _values), _contours);
+
     private void Show()
     {
         Preview();
         var draft = game.Draft;
-        game.Show(new TabState(_where, draft?.Body ?? default, book.With(_shape, _values), [.. _values], _figure ?? 0, _page, _ready,
+        game.Show(new TabState(_where, draft?.Body ?? default, CurrentShape(), [.. _values], _figure ?? 0, _page, _ready,
             Unsaved, game.NewBody.Exists ? _newBody : null, game.NewFace.Exists ? _newFace : null, draft is not null && game.NewFace.Fits(draft),
-            _note.Length > 0 || game.FigureShows ? _note : Words.Of("note.unseen")));
+            _note.Length > 0 || game.FigureShows ? _note : Words.Of("note.unseen"), [.. _contours]));
     }
 
     private static string NotKept(string why) => Words.Of("note.notKept", why);

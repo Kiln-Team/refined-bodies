@@ -7,7 +7,7 @@ using RefinedBodies.Net;
 namespace RefinedBodies;
 
 /// <param name="NewFace">The switch: also on for a character whose face has no version of ours, so that one picked later gets it.</param>
-internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body, SkinLight Light = SkinLight.On);
+internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body, SkinLight Light = SkinLight.On, int[]? Contours = null);
 
 /// <summary>Kiln's tick-thread operations, separate from the rules so that tests can use a character in memory.</summary>
 internal interface IFigureWorld
@@ -113,15 +113,17 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         var key = world.Who(player);
         if (key.Id == Guid.Empty || world.Look(player) is not { } look) return null;
         var fits = newFace.Fits(look);
-        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body, Light(key));
+        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body, Light(key), ContourBook.Values(look.Shape));
     }
 
     /// <summary>Use one look change for both edits. Never persist a switch or choice if another mod refuses the change.</summary>
-    public bool Put(EntityId player, IReadOnlyList<int>? values, Choice choice)
+    public bool Put(EntityId player, IReadOnlyList<int>? values, Choice choice, IReadOnlyList<int>? contours = null)
     {
         var key = world.Who(player);
         if (key.Id == Guid.Empty || world.Look(player) is not { } look) return false;
-        var next = values is null ? look : look with { Shape = book.With(look.Shape, values) };
+        var shape = values is null ? look.Shape : book.With(look.Shape, values);
+        if (contours is not null) shape = ContourBook.With(shape, contours);
+        var next = shape == look.Shape ? look : look with { Shape = shape };
         var light = choice.Light ?? Light(key);
         next = newFace.Put(newBody.Put(next, choice.NewBody, light), choice.NewFace, light);
         if (next != look && !world.Set(player, next)) return false;
@@ -132,19 +134,19 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
     public (string Reply, Choice Choice) Command(EntityId player, string? what, string? number = null, string? last = null)
     {
         var now = Read(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
-        var (values, choice) = FigureCommand.Read(book, now.Body, now.Values, what, number, last);
+        var (values, contours, choice) = FigureCommand.Read(book, now.Body, now.Values, now.Contours ?? ContourBook.Zero(), what, number, last);
         if (!newBody.Exists) choice = choice with { NewBody = null };
         if (!newFace.Exists) choice = choice with { NewFace = null };
         if (choice.Light is { } light && !newBody.Has(light) && !newFace.Has(light)) choice = choice with { Light = null };
         if (choice == Choice.None) throw new CommandException("this version of the mod doesn't have that model");
-        if (!Put(player, values, choice)) throw new CommandException("another mod refused the change");
+        if (!Put(player, values, choice, contours)) throw new CommandException("another mod refused the change");
         var after = world.Look(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
         return (FigureCommand.Describe(book, choice, Worn(after)), choice);
     }
 
     private WornLook Worn(CharacterLook look) =>
         new(book.Values(look.Shape), newBody.Worn(look), newFace.Worn(look), newFace.Fits(look),
-            [.. newBody.Lights(look).Concat(newFace.Lights(look)).Distinct()]);
+            [.. newBody.Lights(look).Concat(newFace.Lights(look)).Distinct()], ContourBook.Values(look.Shape));
 
     /// <summary>Only the first eligible join can supply a figure. Changing a hairstyle or removing a mod's bones
     /// does not reinstate a previously granted figure. Never infer a choice from height alone. An unchanged Refined of an
@@ -185,6 +187,7 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
     {
         next = newBody.Put(next, world.Body(key) ?? settings().NewBodyForEverybody, Light(key));
         next = newFace.Put(next, WantsFace(key), Light(key));
+        next = ContourBook.SyncMirrors(next);
         return next == look || world.Set(player, next);
     }
 
@@ -215,12 +218,13 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         var key = world.Who(player);
         if (key.Id == Guid.Empty || key.Id != wear.Character) return NotReady(wear.Request);
         int[]? values = null;
+        int[]? contours = null;
         if (wear.Values is not null)
         {
             if (!wear.Choice.Figure) return Now(wear.Request, key, player, false, "unexpected slider values");
-            if (Check(book, wear.Values, out values) is { } wrong) return Now(wear.Request, key, player, false, wrong);
+            if (CheckAll(book, wear.Values, out values, out contours) is { } wrong) return Now(wear.Request, key, player, false, wrong);
         }
-        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice) ? "" : Words.English("note.refused"));
+        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice, contours) ? "" : Words.English("note.refused"));
     }
 
     public static string? Check(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values)
@@ -240,9 +244,55 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         return null;
     }
 
+    /// <summary>Validates all 15 figure proportion sliders plus the own-bone contour sliders carried in <see cref="Wear"/>/<see cref="Has"/>: all of
+    /// them or none, because one that is missing would count as 0.</summary>
+    public static string? CheckAll(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values, out int[]? contours)
+    {
+        values = new int[book.Parts.Count];
+        contours = null;
+        var seenFig = new bool[values.Length];
+        var seenCon = new bool[ContourBook.Parts.Count];
+        var figCount = 0;
+        foreach (var (part, value) in input)
+        {
+            if (value is < FigureBook.Least or > FigureBook.Most) return $"{part} is outside {FigureBook.Least} to {FigureBook.Most}";
+            var fi = book.Find(part);
+            if (fi >= 0 && book.Parts[fi].Id == part)
+            {
+                if (seenFig[fi]) return $"{part} twice";
+                seenFig[fi] = true;
+                values[fi] = (int)value;
+                figCount++;
+                continue;
+            }
+            var ci = ContourBook.Find(part);
+            if (ci >= 0 && ContourBook.Parts[ci].Id == part)
+            {
+                if (seenCon[ci]) return $"{part} twice";
+                seenCon[ci] = true;
+                contours ??= ContourBook.Zero();
+                contours[ci] = (int)value;
+                continue;
+            }
+            return "unknown part of the body";
+        }
+        if (figCount != values.Length || (contours is not null && seenCon.Contains(false))) return "wrong number of parts";
+        return null;
+    }
+
     public static Has NotReady(uint request) => new(request, Guid.Empty, false, [], false, false, Loading);
 
     private Has Now(uint request, CharacterKey key, EntityId player, bool taken, string refused) => Read(player) is { } now
-        ? new Has(request, key.Id, taken, [.. book.Parts.Select((p, i) => (p.Id, (long)now.Values[i]))], now.NewBody, now.NewFace, refused)
+        ? new Has(request, key.Id, taken, PackValues(book, now.Values, now.Contours), now.NewBody, now.NewFace, refused)
         : NotReady(request);
+
+    internal static (string Part, long Value)[] PackValues(FigureBook book, IReadOnlyList<int> values, IReadOnlyList<int>? contours)
+    {
+        var list = new List<(string, long)>(book.Parts.Count + ContourBook.Parts.Count);
+        for (var i = 0; i < book.Parts.Count; i++) list.Add((book.Parts[i].Id, values[i]));
+        if (contours is not null)
+            for (var i = 0; i < ContourBook.Parts.Count && i < contours.Count; i++)
+                list.Add((ContourBook.Parts[i].Id, contours[i]));
+        return [.. list];
+    }
 }

@@ -1,6 +1,6 @@
 {
   "tab": "Figur",
-  "page": { "figures": "Figuren", "torso": "Rumpf", "arms": "Arme", "head": "Kopf", "legs": "Beine" },
+  "page": { "figures": "Figuren", "torso": "Rumpf", "arms": "Arme", "head": "Kopf", "legs": "Beine", "contours": "Konturen" },
   "figure": { "game": "Original", "refined": "Refined", "slender": "Schlank", "athletic": "Athletisch", "strong": "Kräftig", "sturdy": "Stämmig" },
   "part": {
     "height": "Größe", "shoulders": "Schultern", "chest": "Brust", "waist": "Taille", "hips": "Hüfte",
@@ -8,8 +8,14 @@
     "neck": "Hals", "neckLength": "Halslänge", "head": "Kopf",
     "thighs": "Schenkel", "calves": "Waden", "feet": "Füße", "legLength": "Beinlänge"
   },
+  "contour": {
+    "breastSize": "Brustgröße", "breastLift": "Brusthöhe", "breastSpacing": "Brustabstand",
+    "penisLength": "Penislänge", "penisGirth": "Penisumfang", "penisAngle": "Peniswinkel", "scrotum": "Hodensack",
+    "glutes": "Gesäß"
+  },
   "detail": { "name": "Details", "noFace": "Details (Gesicht hat keine)", "both": "Körper und Gesicht", "body": "Nur Körper", "face": "Nur Gesicht", "none": "Aus" },
   "back": "Zurück zu {0}",
+  "backDefault": "Zurück auf Standard",
   "keep": "Figur behalten",
   "note": {
     "unseen": "Die große Figur kann deine Änderungen hier nicht zeigen.",

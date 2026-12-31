@@ -40,7 +40,7 @@ internal static class FigureTab
     /// <param name="portraits">One for each figure of the book. Null while they are read: a tile without one shows its name in the middle.</param>
     public static EditorTab Build(FigureBook book, TabState state, IReadOnlyList<EditorImage>? portraits, EditorSession session)
     {
-        string[] pages = ["figures", .. book.Pages.Select(p => p.Id)];
+        string[] pages = ["figures", .. book.Pages.Select(p => p.Id), ContourBook.PageId];
         var rows = new List<EditorRow>
         {
             new EditorTilesRow("pages", "", [.. pages.Select(p => new EditorTile(Words.Of("page." + p).ToUpperInvariant()))], state.Page, pages.Length,
@@ -51,9 +51,13 @@ internal static class FigureTab
             if (HasDetail(state)) rows.Add(Detail(state, session));
             rows.Add(Figures(book, state, portraits, session));
         }
-        else
+        else if (state.Page <= book.Pages.Count)
         {
             Sliders(rows, book, state, session);
+        }
+        else
+        {
+            ContourSliders(rows, state, session);
         }
         if (AtBarber(state)) rows.Add(new EditorButtonRow("keep", Words.Of("keep"), session.Keep, Disabled: !state.Unsaved || !state.Ready) { Small = true });
         // last, so that nothing moves when it comes and goes
@@ -103,6 +107,27 @@ internal static class FigureTab
         var own = figure.For(state.Body);
         rows.Add(new EditorButtonRow("back", Words.Of("back", Words.Of("figure." + figure.Id)), () => session.Back(parts),
             Disabled: !state.Ready || parts.All(p => state.Values[p] == own[p])));
+    }
+
+    private static void ContourSliders(List<EditorRow> rows, TabState state, EditorSession session)
+    {
+        var contours = state.Contours ?? ContourBook.Zero();
+        var parts = ContourBook.ForBody(state.Body);
+        foreach (var part in parts)
+        {
+            var current = contours[part];
+            var step = current % FigureBook.Step == 0 ? FigureBook.Step : 1;
+            rows.Add(new EditorSliderRow("contour-" + ContourBook.Parts[part].Id, Words.Of("contour." + ContourBook.Parts[part].Id),
+                FigureBook.Least, FigureBook.Most, current, step, OnChange: value =>
+                {
+                    if (step == 1 && MathF.Abs(value - current) == 1)
+                        value = (value > current ? MathF.Ceiling(value / FigureBook.Step) : MathF.Floor(value / FigureBook.Step)) * FigureBook.Step;
+                    session.SlideContour(part, value);
+                }, Disabled: !state.Ready));
+        }
+
+        rows.Add(new EditorButtonRow("back-contours", Words.Of("backDefault"), () => session.ResetContours(parts),
+            Disabled: !state.Ready || parts.All(p => contours[p] == 0)));
     }
 
     private static bool HasDetail(TabState state) => state.NewBody is not null || state.NewFace is not null;

@@ -71,7 +71,7 @@ The films and pictures on this page were rendered using game and mod assets. The
 
 ## Your figure, your choice
 
-Open **Figure** in the character creator or at the barber. Pick one of six figures and change it with 15 sliders for torso, arms, head and legs. You see every change on your character at once, and your armor follows. **Detail** on the same page puts on the new body and face, only one of them, or the game's own.
+Open **Figure** in the character creator or at the barber. Pick one of six figures and change it with 15 proportion sliders plus the **Contours** page (breast size, lift, spacing, and glutes, with subtle spring motion while moving). You see every change on your character at once, and your armor follows. **Detail** on the same page puts on the new body and face, only one of them, or the game's own.
 
 ![The six figures: Original, Refined, Slender, Athletic, Strong and Sturdy](docs/media/figures.jpg)
 
@@ -88,20 +88,21 @@ The same works in chat:
 
 ## Installing
 
-The server or host and every player need **Kiln 0.2.0-dev.33.43 or newer** and the same version of Refined Bodies.
+The server or host and every player need **Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer** and the same version of Refined Bodies.
 
 So far it has been tested in the game on Linux (Proton). It should work the same on Windows, and on servers where other players see your character.
 
 - **Players and co-op hosts:** drop the ZIP or the `.kiln` file on the Kiln launcher and press **Play**. The launcher prepares the new models once, which can take a few minutes. The first start of the game takes a little longer too.
-- **Dedicated servers:** copy the `.kiln` file into `kiln/mods/` in the server folder and restart the server. It needs about 1.1 GB of free memory for a moment when it starts, while Kiln checks and unpacks the mod. Each player installs the mod too.
+- **Dedicated servers:** copy the `.kiln` file into `kiln/mods/` in the server folder and restart the server. It needs about 1.2 GB of free memory for a moment when it starts, while Kiln checks and unpacks the mod. Each player installs the mod too.
 - **Server owners:** characters who never chose a figure get Refined, the new body and the new face when they first join. `kiln/config/refined-bodies-server.json` turns each of the three off.
 
 ## Good to know
 
-- **Size:** about 1.1 GB to download, and about 4.5 GB of disk space once it is installed. The new pictures of one character take about 230 MB of graphics memory.
+- **Size:** about 1.2 GB to download, and about 4.5 GB of disk space once it is installed. The new pictures of one character take about 230 MB of graphics memory.
 - **Armor:** the game's armor and clothes fit over the new bodies. A few pieces cut it close, and skin can show through in some poses.
 - **Hair:** some styles can dip into a shoulder or a collar in fast turns.
-- **Main menu:** the character there still shows the game's own body and face. Your choices are saved, and you see them in the world and at the barber.
+- **Main menu:** your Refined body, face, and figure now show on the main menu character list.
+- **Spring strength:** players can scale or turn off soft-tissue spring motion globally with `graphics.springStrength` in `kiln.json`.
 - **Removing the mod:** your character goes back to the game's body, face and hair. The sizes from the Figure page stay. If you want those gone too, type `/figure off` first. The prepared models, about 1.9 GB, stay in `kiln/data/refined-bodies` in the game folder. Nothing uses them then, and you can delete that folder.
 
 ## Building and testing from source

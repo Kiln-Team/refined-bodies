@@ -6,7 +6,7 @@ namespace RefinedBodies.Net;
 
 internal static class Limits
 {
-    public const string Channel = "refined-bodies:figure", Version = "4";
+    public const string Channel = "refined-bodies:figure", Version = "5";
     public const int MessageBytes = 4096, Parts = 32, PartIdBytes = 32, Characters = 16, TextBytes = 256;
 
     public static int Count(ref NetReader r, int most)

@@ -1,6 +1,6 @@
 {
   "tab": "Figure",
-  "page": { "figures": "Figures", "torso": "Torso", "arms": "Arms", "head": "Head", "legs": "Legs" },
+  "page": { "figures": "Figures", "torso": "Torso", "arms": "Arms", "head": "Head", "legs": "Legs", "contours": "Contours" },
   "figure": { "game": "Original", "refined": "Refined", "slender": "Slender", "athletic": "Athletic", "strong": "Strong", "sturdy": "Sturdy" },
   "part": {
     "height": "Height", "shoulders": "Shoulders", "chest": "Chest", "waist": "Waist", "hips": "Hips",
@@ -8,8 +8,14 @@
     "neck": "Neck", "neckLength": "Neck length", "head": "Head",
     "thighs": "Thighs", "calves": "Calves", "feet": "Feet", "legLength": "Leg length"
   },
+  "contour": {
+    "breastSize": "Breast size", "breastLift": "Breast lift", "breastSpacing": "Breast spacing",
+    "penisLength": "Penis length", "penisGirth": "Penis girth", "penisAngle": "Penis angle", "scrotum": "Scrotum",
+    "glutes": "Glutes"
+  },
   "detail": { "name": "Detail", "noFace": "Detail (none for this face)", "both": "Body and face", "body": "Body only", "face": "Face only", "none": "Off" },
   "back": "Back to {0}",
+  "backDefault": "Back to default",
   "keep": "Keep this figure",
   "note": {
     "unseen": "The large figure can't show your changes here.",

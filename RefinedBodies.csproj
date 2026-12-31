@@ -1,5 +1,5 @@
-<Project Sdk="Kiln.Sdk/0.2.0-dev.33.43">
-  <!-- Refined Bodies for Kiln 0.2.0-dev.33.43 or newer.
+<Project Sdk="Kiln.Sdk/0.2.0-dev.33.46">
+  <!-- Refined Bodies for Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer.
          dotnet test tests/Offline -c Release
          python3 tools/from_package.py refined-bodies-X.Y.Z.kiln      (the models and pictures, once)
          dotnet build -c Release -t:KilnPack -p:KilnPackageOutputPath=dist/
@@ -7,8 +7,8 @@
   <PropertyGroup>
     <KilnModId>refined-bodies</KilnModId>
     <KilnModName>Refined Bodies</KilnModName>
-    <Version>1.0.2</Version>
-    <Description>High resolution bodies, faces and hair for your character: a new body for women and one for men, a finer version of each of the game's 25 faces, new models for all 39 hairstyles and 13 beards, and loose hair that swings. Pick one of six figures or shape your own with 15 sliders in the character creator and at the barber. It stays the character you made, and armor follows the figure.</Description>
+    <Version>1.1.0</Version>
+    <Description>High resolution bodies, faces and hair for your character: a new body for women and one for men with soft-tissue contour sliders and spring physics, a finer version of each of the game's 25 faces, new models for all 39 hairstyles and 13 beards, and loose hair that swings. Pick one of six figures or shape your own with 15 proportion sliders plus soft-tissue contour sliders in the character creator and at the barber. It stays the character you made, displays in the main menu, and armor follows the figure.</Description>
     <Authors>Felup</Authors>
     <AssemblyName>RefinedBodies</AssemblyName>
     <RootNamespace>RefinedBodies</RootNamespace>
@@ -31,7 +31,7 @@
     <None Remove="tests/**;tools/**;docs/**;dist/**;look/**;data/**" />
     <EmbeddedResource Include="data/*;locales/en.json" LogicalName="%(Filename)%(Extension)" />
     <None Include="LICENSE;CREDITS.md;README.md" CopyToOutputDirectory="PreserveNewest" />
-    <KilnDependency Include="kiln" Version="&gt;=0.2.0-dev.33.43" />
+    <KilnDependency Include="kiln" Version="&gt;=0.2.0-dev.33.46" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RefinedBodies.Offline" />

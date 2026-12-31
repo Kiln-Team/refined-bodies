@@ -41,6 +41,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     private Action<Known>? _answer;
     private bool _gone, _complained, _saving, _joined, _chosenUnread, _previewed;
     private int[]? _savedValues;
+    private int[]? _savedContours;
     private string _refused = "";
     private CharacterEditorMode _mode;
     private Guid _creator, _character;
@@ -80,7 +81,12 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
 
         public LookItemRef? WornPart(EntityId player, BodyPartSlot slot) =>
             VisualSlotOf(slot) is not { } vs || Visuals.Effective(player, vs) is not { } worn ? null
-                : worn.Hidden ? LookItemRef.None : worn.Item is { } item ? item : null;
+                : worn.Hidden ? LookItemRef.None : worn.Item is { } item ? UnderAddOn(slot, item) : null;
+
+        // The nude add-on's part lies over ours and shows with it: to the switch and the light it is ours.
+        private static LookItemRef UnderAddOn(BodyPartSlot slot, LookItemRef item) =>
+            SkinLights.UnderAddOn(CharacterCatalog.Parts(slot).FirstOrDefault(p => p.Id == item)?.BlockKey) is { } block &&
+            CharacterCatalog.Parts(slot).FirstOrDefault(p => p.BlockKey == block) is { } ours ? ours.Id : item;
 
         private static VisualSlot? VisualSlotOf(BodyPartSlot slot) => slot switch
         {
@@ -154,6 +160,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             _player = _client.LocalPlayer;
             _previewed = false;
             _savedValues = null;
+            _savedContours = null;
         }
     }
 
@@ -228,11 +235,12 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
                     if (_gone || request != _request || _answer is null) return;
                     _character = character;
                     _savedValues = now.Values;
+                    _savedContours = now.Contours;
                     answer = _answer;
                     _answer = null;
                     ++_request;
                 }
-                answer(new Known(now.Values, now.NewBody, now.NewFace, now.Shape, Light: now.Light));
+                answer(new Known(now.Values, now.NewBody, now.NewFace, now.Shape, Light: now.Light, Contours: now.Contours));
             });
             return;
         }
@@ -243,7 +251,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     private bool StillHere(uint world, EntityId player) =>
         _client.IsHosting && _client.World == world && !player.IsNone && _client.LocalPlayer == player;
 
-    public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer)
+    public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer)
     {
         lock (_gate)
         {
@@ -261,7 +269,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
                 {
                     if (!StillHere(world, player)) return;
                     var same = _server.Character(player) == character;
-                    var ok = same && _server.Put(player, values, choice);
+                    var ok = same && _server.Put(player, values, choice, contours);
                     var now = same ? _server.Read(player) : null;
                     if (!ok) _client.Warn(now is null
                         ? "The host character could not be read for the figure change."
@@ -272,19 +280,23 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
                     {
                         if (_gone || request != _request || _answer is null) return;
                         reply = SameWorld ? _answer : null;
-                        if (reply is not null && now is not null) _savedValues = now.Values;
+                        if (reply is not null && now is not null)
+                        {
+                            _savedValues = now.Values;
+                            _savedContours = now.Contours;
+                        }
                         _answer = null;
                         _saving = false;
                         ++_request;
                     }
                     reply?.Invoke(now is not null
-                        ? new Known(now.Values, now.NewBody, now.NewFace, now.Shape, ok ? "" : Words.English("note.otherMod"), now.Light)
+                        ? new Known(now.Values, now.NewBody, now.NewFace, now.Shape, ok ? "" : Words.English("note.otherMod"), now.Light, now.Contours)
                         : new Known([], false, false, null, Words.English("note.noReply")));
                 });
                 return true;
             }
             if (!_client.ReachesServer || !_client.Send(new Wear(request, character, choice, values is null ? null :
-                    [.. _book.Parts.Select((p, i) => (p.Id, (long)values[i]))]))) return false;
+                    ServerPart.PackValues(_book, values, contours)))) return false;
             _saving = true;
             _answer = answer;
             _due = _client.Now + 5000;
@@ -333,12 +345,13 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
     {
         Action<Known>? answer;
         int[] values;
+        int[]? contours;
         string refused;
         EntityId player;
         lock (_gate)
         {
             if (_gone || has.Request != _request || !_client.IsRemote || _client.World != _connection) return;
-            if (has.Character == Guid.Empty || ServerPart.Check(_book, has.Values, out values) is not null) return;
+            if (has.Character == Guid.Empty || ServerPart.CheckAll(_book, has.Values, out values, out contours) is not null) return;
             if (_character != Guid.Empty && has.Character != _character) return;
             if (_character == Guid.Empty)
             {
@@ -357,7 +370,11 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             if (refused.Length > 0) _client.Warn($"The server refused the change: {refused}");
             answer = SameWorld ? _answer : null;
             player = _player;
-            if (answer is not null) _savedValues = values;
+            if (answer is not null)
+            {
+                _savedValues = values;
+                _savedContours = contours;
+            }
             _answer = null;
             if (joining && refused.Length > 0 && answer is null) _refused = refused;
             else if (!_saving && refused.Length == 0 && answer is not null && _refused.Length > 0)
@@ -368,7 +385,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             _saving = false;
             ++_request;
         }
-        if (answer is not null) answer(new Known(values, has.NewBody, has.NewFace, null, refused, WornLight(player)));
+        if (answer is not null) answer(new Known(values, has.NewBody, has.NewFace, null, refused, WornLight(player), contours));
     }
 
     private SkinLight? WornLight(EntityId player) => player.IsNone ? null
@@ -381,6 +398,12 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             _chosen[character] = choice;
             SaveChosen();
         }
+    }
+
+    /// <summary>What was chosen in the creator for a character that wasn't in a world since, or null.</summary>
+    public Choice? Pending(Guid character)
+    {
+        lock (_gate) return _chosen.GetValueOrDefault(character);
     }
 
     // True when a pending creator choice was handled (taken or refused), so the default does not replace it.
@@ -409,7 +432,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             if (state.Where == Where.Closed) return;
             _state = state;
             // where the draft can't carry the shape, the figure still shows it
-            if (ShouldPreviewShape(state, _previewed, _savedValues) && !KilnKeepsDraft(state.Where) && CharacterEditor.PreviewShapeAvailable)
+            if (ShouldPreviewShape(state, _previewed, _savedValues, _savedContours) && !KilnKeepsDraft(state.Where) && CharacterEditor.PreviewShapeAvailable)
             {
                 CharacterEditor.SetPreviewShape(state.Shape);
                 _previewed = true;
@@ -419,8 +442,10 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
         }
     }
 
-    internal static bool ShouldPreviewShape(TabState state, bool previewed, int[]? savedValues) =>
-        state.Unsaved || (state.Ready && (previewed || (savedValues is not null && !state.Values.AsSpan().SequenceEqual(savedValues))));
+    internal static bool ShouldPreviewShape(TabState state, bool previewed, int[]? savedValues, int[]? savedContours = null) =>
+        state.Unsaved || (state.Ready && (previewed ||
+            (savedValues is not null && !state.Values.AsSpan().SequenceEqual(savedValues)) ||
+            (savedContours is not null && state.Contours is not null && !state.Contours.AsSpan().SequenceEqual(savedContours))));
 
     public void Closed()
     {
@@ -435,6 +460,7 @@ internal sealed class LiveEditorGame : IEditorGame, IDisposable
             _portraits = null;
             _previewed = false;
             _savedValues = null;
+            _savedContours = null;
             Announce();
         }
     }

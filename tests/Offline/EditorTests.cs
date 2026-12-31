@@ -1119,7 +1119,7 @@ public sealed class EditorTests
             Assert.Equal(25, Assert.Single(visit2).Values[Waist]);
 
             // Earlier write: Close(applied) sends Wear, then a new visit starts Ask before Wear's reply arrives.
-            Assert.True(editor.Wear(Where.Server, With((Waist, -20)), new Choice(true, null, null), _ => { }));
+            Assert.True(editor.Wear(Where.Server, With((Waist, -20)), null, new Choice(true, null, null), _ => { }));
             var staleWrite = link.TakeLast();
             editor.Closed();
             world.Current = new() { Shape = Book.With(BodyShape.Normal, With((Waist, 15))) };
@@ -1133,7 +1133,7 @@ public sealed class EditorTests
 
             // Timed-out Keep write: late reply after the 5 s timeout never completes a later read.
             var keepReplies = new List<Known>();
-            Assert.True(editor.Wear(Where.Server, With((Waist, -10)), new Choice(true, null, null), keepReplies.Add));
+            Assert.True(editor.Wear(Where.Server, With((Waist, -10)), null, new Choice(true, null, null), keepReplies.Add));
             var timedOutWrite = link.TakeLast();
             link.Now += 5000;
             editor.Step();
@@ -1330,7 +1330,7 @@ public sealed class EditorTests
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => where != Where.Closed;
         public bool Ask(Where where, Action<Known> answer) => live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer) => live.Wear(where, values, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => live.Wear(where, values, contours, choice, answer);
         public void Remember(Guid character, Choice choice) => live.Remember(character, choice);
         public NewBody NewBody => newBody;
         public NewFace NewFace => newFace;
@@ -1734,6 +1734,7 @@ public sealed class EditorTests
         public string Refuses = "";
         public List<CharacterLook> Drafts = [];
         public List<(int[] Values, bool? NewBody)> Worn = [];
+        public List<int[]> WornContours = [];
         public List<(Guid, Choice)> Remembered = [];
         public List<Choice> Marks = [];
 
@@ -1781,11 +1782,12 @@ public sealed class EditorTests
 
         public bool Ask(Where where, Action<Known> answer)
         {
-            if (Answers) _answers.Enqueue(() => answer(new Known(Book.Values(Character), WearsNewBody, WearsNewFace, where == Where.Server ? null : Character, Refuses)));
+            if (Answers) _answers.Enqueue(() => answer(new Known(Book.Values(Character), WearsNewBody, WearsNewFace, where == Where.Server ? null : Character, Refuses,
+                Contours: ContourBook.Values(Character))));
             return Answers;
         }
 
-        public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer)
+        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer)
         {
             Marks.Add(choice);
             WearsNewFace = choice.NewFace ?? WearsNewFace;
@@ -1793,6 +1795,11 @@ public sealed class EditorTests
             {
                 Worn.Add(([.. values], choice.NewBody));
                 if (Refuses.Length == 0) Character = Book.With(Character, values);
+            }
+            if (contours is not null)
+            {
+                WornContours.Add([.. contours]);
+                if (Refuses.Length == 0) Character = ContourBook.With(Character, contours, _ => []);
             }
             return Ask(where, answer);
         }

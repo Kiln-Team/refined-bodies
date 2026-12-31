@@ -381,6 +381,15 @@ public sealed class ServerTests
     public void Our_models_are_known_by_their_names(string? block, string? name, int light) =>
         Assert.Equal(name is null ? null : (name, (SkinLight)light), SkinLights.Of(block));
 
+    [Theory]
+    [InlineData("refined-bodies-nude:nude-body-chest", "refined-bodies:body-chest")]
+    [InlineData("refined-bodies-nude:unlit-nude-body-upper-legs", "refined-bodies:unlit-body-upper-legs")]
+    [InlineData("refined-bodies-nude:strong-nude-body-feet", "refined-bodies:strong-body-feet")]
+    [InlineData("refined-bodies:body-chest", null)]
+    [InlineData("other:nude-body-chest", null)]
+    [InlineData(null, null)]
+    public void The_nude_add_ons_part_stands_for_ours_under_it(string? block, string? ours) => Assert.Equal(ours, SkinLights.UnderAddOn(block));
+
     [Fact]
     public void A_face_of_ones_own_sex_with_a_new_version_becomes_ours_and_every_other_face_stays()
     {

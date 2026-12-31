@@ -27,7 +27,7 @@ public sealed class TabTests(ITestOutputHelper output)
         {
             foreach (var where in Screens)
                 foreach (var body in new[] { BodyType.Female, BodyType.Male })
-                    for (var page = 0; page <= Book.Pages.Count; page++)
+                    for (var page = 0; page <= Book.Pages.Count + 1; page++)
                         foreach (var faceFits in new[] { true, false })
                         {
                             var state = State(where, body, page) with { FaceFits = faceFits };
@@ -39,7 +39,7 @@ public sealed class TabTests(ITestOutputHelper output)
                             Assert.Equal(tab.Rows.Count, tab.Rows.Select(r => r.Id).Distinct().Count());
                             Assert.All(tab.Rows.OfType<EditorTilesRow>().SelectMany(r => r.Tiles), t => Assert.False(string.IsNullOrWhiteSpace(t.Label)));
                             Assert.Equal(where != Where.Creator, tab.Rows.Any(r => r is EditorButtonRow { Id: "keep", Small: true }));
-                            Assert.True(tab.Rows[0] is EditorTilesRow { TextTabs: true } names && names.SelectedIndex == page && names.Tiles.Count == Book.Pages.Count + 1);
+                            Assert.True(tab.Rows[0] is EditorTilesRow { TextTabs: true } names && names.SelectedIndex == page && names.Tiles.Count == Book.Pages.Count + 2);
                             if (page > 0) continue;
 
                             // a tile is as high without its picture, and a picture has its tile's form: Kiln stretches it
@@ -70,7 +70,7 @@ public sealed class TabTests(ITestOutputHelper output)
                      (Where.Creator, BodyType.Female, "en"), (Where.OwnWorld, BodyType.Male, "en"),
                      (Where.OwnWorld, BodyType.Female, "de"), (Where.Creator, BodyType.Male, "de"),
                  })
-            for (var page = 0; page <= Book.Pages.Count; page++)
+            for (var page = 0; page <= Book.Pages.Count + 1; page++)
                 Add($"{(where == Where.Creator ? "creator" : "barber")}, {language}", language, State(where, body, page));
         Add("no pictures yet", "en", State(Where.Creator, BodyType.Female, 0), pictures: false);
         Add("a face without a version", "de", State(Where.Creator, BodyType.Male, 0) with { FaceFits = false });
@@ -84,7 +84,7 @@ public sealed class TabTests(ITestOutputHelper output)
     public void Every_language_has_every_word()
     {
         var english = Words.Read(Text("en"));
-        foreach (var key in Book.Pages.Select(p => "page." + p.Id).Concat(Book.Picks.Select(p => "figure." + p.Id)).Concat(Book.Parts.Select(p => "part." + p.Id)))
+        foreach (var key in Book.Pages.Select(p => "page." + p.Id).Concat(["page." + ContourBook.PageId, "backDefault"]).Concat(Book.Picks.Select(p => "figure." + p.Id)).Concat(Book.Parts.Select(p => "part." + p.Id)).Concat(ContourBook.Parts.Select(p => "contour." + p.Id)))
             Assert.True(english.ContainsKey(key), key);
         foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "locales")))
         {
@@ -270,8 +270,10 @@ public sealed class TabTests(ITestOutputHelper output)
     {
         var figure = where == Where.Creator ? 1 : 4;
         int[] values = [.. Book.Picks[figure].For(body)];
-        if (page > 0) foreach (var part in Book.Pages[page - 1].Parts.TakeLast(2)) values[part] = -65;
-        return new TabState(where, body, Book.With(BodyShape.Normal, values), values, figure, page, true, true, true, true, true, "");
+        var contours = ContourBook.Zero();
+        if (page > 0 && page <= Book.Pages.Count) foreach (var part in Book.Pages[page - 1].Parts.TakeLast(2)) values[part] = -65;
+        else if (page == Book.Pages.Count + 1) foreach (var part in ContourBook.ForBody(body).TakeLast(2)) contours[part] = 35;
+        return new TabState(where, body, ContourBook.With(Book.With(BodyShape.Normal, values), contours, _ => []), values, figure, page, true, true, true, true, true, "", contours);
     }
 
     private static string Text(string language) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "locales", language + ".json"));

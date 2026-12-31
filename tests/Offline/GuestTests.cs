@@ -217,6 +217,25 @@ public sealed class GuestTests : IDisposable
         rig.Live.Dispose();
     }
 
+    [Fact]
+    public void A_guests_keep_carries_the_contours_to_the_server_and_back()
+    {
+        var rig = new Rig(_dir);
+        rig.Live.Step();
+        rig.Deliver();
+        var tab = rig.OpenBarber();
+        rig.Deliver();
+
+        tab.SlideContour(ContourBook.Glutes, -45);
+        tab.Keep();
+        rig.Deliver();
+        Assert.False(rig.Shown.Unsaved);
+        Assert.Equal(-45, rig.Shown.Contours![ContourBook.Glutes]);
+        Assert.Equal(-45, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.Glutes]);
+        tab.Close(false, Guid.Empty);
+        rig.Live.Dispose();
+    }
+
     private static int[] With(params (int Part, int Value)[] set)
     {
         var values = new int[Book.Parts.Count];
@@ -267,7 +286,7 @@ public sealed class GuestTests : IDisposable
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => KeepsDraft && where != Where.Closed;
         public bool Ask(Where where, Action<Known> answer) => Live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer) => Live.Wear(where, values, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, choice, answer);
         public void Remember(Guid character, Choice choice) => Live.Remember(character, choice);
         public NewBody NewBody { get; }
         public NewFace NewFace { get; }

@@ -22,6 +22,19 @@ public sealed class ModTests
     }
 
     [Fact]
+    public void The_main_menu_shows_the_saved_choice_then_the_creators_then_the_settings()
+    {
+        var off = new ServerSettings { NewBodyForEverybody = false, NewFaceForEverybody = false };
+        var on = new ServerSettings { NewBodyForEverybody = true, NewFaceForEverybody = true };
+        var creator = new Choice(false, true, false, SkinLight.Strong);
+        Assert.Equal((false, true, SkinLight.Off), RefinedBodiesMod.Displayed(false, true, SkinLight.Off, creator, off));
+        Assert.Equal((true, false, SkinLight.Strong), RefinedBodiesMod.Displayed(null, null, null, creator, on));
+        Assert.Equal((true, false, SkinLight.Strong), RefinedBodiesMod.Displayed(null, null, null, creator, off));
+        Assert.Equal((true, true, SkinLight.On), RefinedBodiesMod.Displayed(null, null, null, Choice.None, on));
+        Assert.Equal((false, false, SkinLight.On), RefinedBodiesMod.Displayed(null, null, null, null, off));
+    }
+
+    [Fact]
     public void A_guest_on_a_host_does_not_get_the_hosts_graphics_and_editor_warnings()
     {
         using var kiln = new KilnHarness();

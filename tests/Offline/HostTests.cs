@@ -215,6 +215,25 @@ public sealed class HostTests : IDisposable
         rig.Live.Dispose();
     }
 
+    [Fact]
+    public void A_host_keep_writes_the_contours()
+    {
+        var rig = new Rig(_dir);
+        rig.Live.Step();
+        var tab = rig.OpenBarber();
+        rig.RunPosted();
+
+        tab.SlideContour(ContourBook.Glutes, 35);
+        tab.Keep();
+        rig.RunPosted();
+        Assert.False(rig.Shown.Unsaved);
+        Assert.Equal(35, rig.Shown.Contours![ContourBook.Glutes]);
+        Assert.Equal(35, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.Glutes]);
+        tab.Close(false, Guid.Empty);
+        rig.Live.Closed();
+        rig.Live.Dispose();
+    }
+
     private sealed class Rig : IEditorGame
     {
         private static readonly EntityId Player = new(1);
@@ -253,7 +272,7 @@ public sealed class HostTests : IDisposable
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => KeepsDraft;
         public bool Ask(Where where, Action<Known> answer) => Live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, Choice choice, Action<Known> answer) => Live.Wear(where, values, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, choice, answer);
         public void Remember(Guid character, Choice choice) => Live.Remember(character, choice);
         public NewBody NewBody { get; }
         public NewFace NewFace => Faces.None;

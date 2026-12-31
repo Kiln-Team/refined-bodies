@@ -27,6 +27,16 @@ internal static class SkinLights
         return null;
     }
 
+    /// <summary>Our block under one of the nude add-on's: "refined-bodies:strong-body-chest" for "refined-bodies-nude:strong-nude-body-chest".
+    /// Null: not one of the add-on's.</summary>
+    public static string? UnderAddOn(string? block)
+    {
+        foreach (var (_, prefix) in Names)
+            if (prefix.Replace(":", "-nude:") + "nude-body-" is var over && block?.StartsWith(over, StringComparison.Ordinal) == true)
+                return prefix + "body-" + block[over.Length..];
+        return null;
+    }
+
     /// <summary>The part with that light, or the usual one where the package has none.</summary>
     public static LookItemRef? Pick(IEnumerable<(LookItemRef Part, SkinLight Light)> parts, SkinLight light)
     {

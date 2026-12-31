@@ -2,7 +2,7 @@
 
 Open **Figure** in the barber or character creator to pick Original, Refined, Slender, Athletic, Strong or Sturdy. The game's large figure beside the panel shows it on your character.
 
-Torso, Arms, Head and Legs have 15 sliders for the details. Arms and Neck change thickness. Arm length makes the arms up to 10 percent shorter or longer, Neck length moves the head up or down. **0** is the original size of that part. The row below the sliders puts all of them on the page back to the figure you picked. The game's **Reset** at the barber puts the page back to how your character was.
+Torso, Arms, Head and Legs have 15 proportion sliders, and **Contours** adds soft-tissue sliders (breast size, breast lift, breast spacing, and glutes on female characters; glutes on male characters, plus additional sliders when the optional Nude Add-on is installed) with subtle spring motion while moving. Arms and Neck change thickness. Arm length makes the arms up to 10 percent shorter or longer, Neck length moves the head up or down. **0** is the original size of that part. The row below the sliders puts all of them on the page back to the figure you picked. The game's **Reset** at the barber puts the page back to how your character was.
 
 **Detail** on the same page says what of this mod's own models you wear: body and face, only one of them, or none. Each click goes one further. Both are on by default. After you pick a preset, in the creator or at the barber, the body goes back on.
 
@@ -33,7 +33,7 @@ Without the mod you see the game's body and face again. Kiln keeps the proportio
 
 ## Playing together
 
-The host or server and every player need [Kiln](https://frostdev.io/kiln) 0.2.0-dev.33.43 or newer and the same version of Refined Bodies. The body models are part of the mod, so nobody can leave it out. A server needs about 1.1 GB of free memory for a moment when it starts, while Kiln checks and unpacks the mod.
+The host or server and every player need [Kiln](https://frostdev.io/kiln) 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer and the same version of Refined Bodies. The body models are part of the mod, so nobody can leave it out. A server needs about 1.2 GB of free memory for a moment when it starts, while Kiln checks and unpacks the mod.
 
 So far it has been tested in the game on Linux (Proton). It should work the same on Windows, and on servers where other players see your character.
 

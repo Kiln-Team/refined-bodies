@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1.0
+
+Needs Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer, on the server and for every player.
+
+- **Soft-tissue contour sliders and subtle spring physics:** new **Contours** page under **Figure** (and `/figure` chat commands) with breast size, breast lift, breast spacing, and glutes sliders that scale naturally with bilateral separation and subtle spring motion while moving. Values are saved with the character, synced to other players, and mirrored to compatible add-ons sharing the `body-bones` rig.
+- **Main menu display:** your Refined body, face, and figure now appear on the main menu character list.
+- **New hands for both bodies:** fuller fingers on the female body, a cleaner thumb curve on both, and full detail on the right hand matching the left.
+- **New feet for both bodies:** longer, natural toes and smooth nails that no longer crumple at low foot-slider values.
+- **Finer 4K skin on both bodies and all 25 faces:** subtle veins, subsurface blood variation at knuckles, cheeks, nose, and ears, plus fine skin and lip detail.
+- **Face no. 24 fix:** the hidden rim of the eyeball no longer pokes through the outer corner of the eye.
+- **Clothed chest & crouch fixes:** fixed a gap at the hem of the female top at distance while crouching, and smoothed clothed bra bone weights to prevent mesh folding across breast slider sizes.
+- **Optional Nude Add-on (1.1.0):** available separately as an optional file on Nexus Mods (18+), providing full bare female and male bodies with 4K skin, full contour sliders, spring physics, live character creator preview, and per-character `/nude on|off` toggling.
+
 ## 1.0.2
 
 - Her neck is smooth now, without the ridge below the jaw.
