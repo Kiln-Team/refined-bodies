@@ -17,6 +17,9 @@ internal static class Portraits
     // in pixels of the pictures: their middle, which an upright tile shows, how much of the trousers is to be seen above the name, and what stays free over the head
     private const int Middle = 512, Trousers = 10, OverHead = 8;
 
+    // The background is an even, dark one at the sides, and nobody reaches into the outer 76 pixels: that much more can be shown on each side, as its mirror image.
+    private const float Widest = 1.22f;
+
     private static readonly Dictionary<string, Dictionary<string, int[]>> Marks =
         JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int[]>>>(OwnFiles.Text("portraits.json"))!;
 
@@ -34,15 +37,15 @@ internal static class Portraits
 
     /// <summary>Which part of a picture a tile shows, in the picture's pixels; its height follows from the tile's form. The head always stays, and the name covers
     /// nobody's waistband. A higher tile loses the sides, a lower one the lower edge. In one so low that this isn't enough, all six lose some of what is empty over
-    /// the head, at most all of it but a quarter of the difference in height: a short figure is still the shorter one. A tile nearly as wide as it is high shows
-    /// more background to the sides.</summary>
+    /// the head, at most all of it but a quarter of the difference in height: a short figure is still the shorter one. A tile about as wide as it is high shows
+    /// more background to the sides, at the barber some more than the picture has: its edge is mirrored there ("Left" is below 0 then).</summary>
     internal static (float Left, float Top, float Width) Cut(IReadOnlyDictionary<string, int[]> marks, string id, int width, int height, (float Width, float Height) tile)
     {
         var (highest, lowest) = (marks.Values.Min(m => m[0]), marks.Values.Max(m => m[0]));
         var needed = marks.Values.Max(m => m[1] - m[0]) + OverHead + Trousers + (lowest - highest) / 4f;
         var free = tile.Height - NameStrip;
         var wide = MathF.Min(Middle, height * tile.Width / tile.Height);
-        wide = MathF.Min(width, MathF.Max(wide, needed * tile.Width / free));
+        wide = MathF.Min(Widest * width, MathF.Max(wide, needed * tile.Width / free));
         var seen = wide * free / tile.Width;
         var share = Math.Clamp(marks.Values.Max(m => (m[1] + Trousers - seen) / Empty(m[0])), 0, 1);
         var top = Math.Clamp(share * Empty(marks[id][0]), 0, MathF.Max(0, height - wide * tile.Height / tile.Width));
@@ -70,7 +73,8 @@ internal static class Portraits
 
         (int First, float Share) Place(float start, int i, int size)
         {
-            var at = Math.Clamp(start + (i + .5f) * step - .5f, 0, size - 1);
+            var at = MathF.Abs(start + (i + .5f) * step - .5f);
+            at = Math.Clamp(MathF.Min(at, 2 * (size - 1) - at), 0, size - 1);
             var first = Math.Min((int)at, size - 2);
             return (first, at - first);
         }

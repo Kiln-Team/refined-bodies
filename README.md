@@ -71,7 +71,7 @@ The films and pictures on this page were rendered using game and mod assets. The
 
 ## Your figure, your choice
 
-Open **Figure** in the character creator or at the barber. Pick one of six figures and change it with 15 proportion sliders plus the **Contours** page (breast size, lift, spacing, and glutes, with subtle spring motion while moving). You see every change on your character at once, and your armor follows. **Detail** on the same page puts on the new body and face, only one of them, or the game's own.
+Open the reworked 4-tab editor in the character creator or at the barber: **Body**, **Tune**, **Sculpt**, and **Face**. Pick one of six figures and dial in 15 proportion sliders, **Bust & Motion** (breast size, lift, spacing, bounce %), six **Glutes & Hips** sliders (glute size, lift, separation, roundness, glute–thigh curve, hip width), or **34 live Face Sculpting sliders** with presets and close-up cameras. Smart armor anti-clipping (`/figure armorfit auto|off`) automatically tucks soft tissue under incompatible chest and leg armor while leaving tailored add-on armor sets at full shape. **Detail** puts on the new body and face, only one of them, or the game's own.
 
 ![The six figures: Original, Refined, Slender, Athletic, Strong and Sturdy](docs/media/figures.jpg)
 
@@ -81,6 +81,8 @@ The same works in chat:
 /figure strong
 /figure waist -40
 /figure skinlight off
+/figure armorfit auto
+/face
 /figure off
 ```
 

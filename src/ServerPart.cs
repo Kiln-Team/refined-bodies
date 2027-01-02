@@ -3,11 +3,12 @@ using System.Runtime.CompilerServices;
 using Kiln;
 using RefinedBodies.Figure;
 using RefinedBodies.Net;
+using Limits = RefinedBodies.Net.Limits;
 
 namespace RefinedBodies;
 
 /// <param name="NewFace">The switch: also on for a character whose face has no version of ours, so that one picked later gets it.</param>
-internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body, SkinLight Light = SkinLight.On, int[]? Contours = null);
+internal sealed record FigureNow(BodyShape Shape, int[] Values, bool NewBody, bool NewFace, bool FaceFits, BodyType Body, SkinLight Light = SkinLight.On, int[]? Contours = null, bool Bandages = true, int[]? Face = null);
 
 /// <summary>Kiln's tick-thread operations, separate from the rules so that tests can use a character in memory.</summary>
 internal interface IFigureWorld
@@ -20,6 +21,7 @@ internal interface IFigureWorld
     bool? Body(CharacterKey key);
     bool? Face(CharacterKey key);
     SkinLight? Light(CharacterKey key);
+    bool? Bandages(CharacterKey key);
     void Record(CharacterKey key, Choice choice);
 }
 
@@ -37,6 +39,7 @@ internal sealed class FigureWorld(Func<EntityId, bool> waiting, Logger log) : IF
         : Read<FigureChoice>(key, FigureChoice.Key)?.Known ?? 0;
     public bool? Body(CharacterKey key) => Read<BodyChoice>(key, BodyChoice.Key)?.On;
     public bool? Face(CharacterKey key) => Read<BodyChoice>(key, BodyChoice.FaceKey)?.On;
+    public bool? Bandages(CharacterKey key) => Read<BodyChoice>(key, BodyChoice.BandagesKey)?.On;
 
     public SkinLight? Light(CharacterKey key) =>
         Read<LightChoice>(key, LightChoice.Key) is { } choice &&
@@ -72,6 +75,7 @@ internal sealed class FigureWorld(Func<EntityId, bool> waiting, Logger log) : IF
         if (choice.NewBody is { } body && Body(key) != body) Write(key, BodyChoice.Key, new BodyChoice { On = body });
         if (choice.NewFace is { } face && Face(key) != face) Write(key, BodyChoice.FaceKey, new BodyChoice { On = face });
         if (choice.Light is { } light && Light(key) != light) Write(key, LightChoice.Key, new LightChoice { Light = light.ToString() });
+        if (choice.Bandages is { } bandages && Bandages(key) != bandages) Write(key, BodyChoice.BandagesKey, new BodyChoice { On = bandages });
     }
 }
 
@@ -113,19 +117,21 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         var key = world.Who(player);
         if (key.Id == Guid.Empty || world.Look(player) is not { } look) return null;
         var fits = newFace.Fits(look);
-        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body, Light(key), ContourBook.Values(look.Shape));
+        return new(look.Shape, book.Values(look.Shape), newBody.IsOn(look), fits ? newFace.IsOn(look) : newFace.Exists && WantsFace(key), fits, look.Body, Light(key), ContourBook.Values(look.Shape),
+            newBody.Bandages(look) ?? WantsBandages(key), FaceBook.Values(look.Shape));
     }
 
     /// <summary>Use one look change for both edits. Never persist a switch or choice if another mod refuses the change.</summary>
-    public bool Put(EntityId player, IReadOnlyList<int>? values, Choice choice, IReadOnlyList<int>? contours = null)
+    public bool Put(EntityId player, IReadOnlyList<int>? values, Choice choice, IReadOnlyList<int>? contours = null, IReadOnlyList<int>? face = null)
     {
         var key = world.Who(player);
         if (key.Id == Guid.Empty || world.Look(player) is not { } look) return false;
         var shape = values is null ? look.Shape : book.With(look.Shape, values);
         if (contours is not null) shape = ContourBook.With(shape, contours);
+        if (face is not null) shape = FaceBook.With(shape, face);
         var next = shape == look.Shape ? look : look with { Shape = shape };
         var light = choice.Light ?? Light(key);
-        next = newFace.Put(newBody.Put(next, choice.NewBody, light), choice.NewFace, light);
+        next = newFace.Put(newBody.Put(next, choice.NewBody, light, choice.Bandages ?? WantsBandages(key)), choice.NewFace, light);
         if (next != look && !world.Set(player, next)) return false;
         world.Record(key, choice);
         return true;
@@ -134,19 +140,32 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
     public (string Reply, Choice Choice) Command(EntityId player, string? what, string? number = null, string? last = null)
     {
         var now = Read(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
+        if (FaceCommand.Means(what, number, last)) return (Face(player, number, last, null), Choice.None with { Figure = true });
         var (values, contours, choice) = FigureCommand.Read(book, now.Body, now.Values, now.Contours ?? ContourBook.Zero(), what, number, last);
         if (!newBody.Exists) choice = choice with { NewBody = null };
         if (!newFace.Exists) choice = choice with { NewFace = null };
         if (choice.Light is { } light && !newBody.Has(light) && !newFace.Has(light)) choice = choice with { Light = null };
+        if (!newBody.HasBare) choice = choice with { Bandages = null };
         if (choice == Choice.None) throw new CommandException("this version of the mod doesn't have that model");
-        if (!Put(player, values, choice, contours)) throw new CommandException("another mod refused the change");
+        int[]? face = what is not null && number is null && last is null && what.Equals("off", StringComparison.OrdinalIgnoreCase) ? FaceBook.Zero() : null;      // the game's own look, all of it
+        if (!Put(player, values, choice, contours, face)) throw new CommandException("another mod refused the change");
         var after = world.Look(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
         return (FigureCommand.Describe(book, choice, Worn(after)), choice);
     }
 
+    /// <summary>/face, and /figure face with more than on or off.</summary>
+    public string Face(EntityId player, string? what, string? number, string? last)
+    {
+        var now = Read(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
+        if (FaceCommand.Read(now.Body, now.Face!, what, number, last) is { } face && !Put(player, null, Choice.None with { Figure = true }, face: face))
+            throw new CommandException("another mod refused the change");
+        var after = world.Look(player) ?? throw new CommandException("your character isn't ready yet: try again in a moment");
+        return FaceCommand.Describe(after.Body, FaceBook.Values(after.Shape), newFace.Worn(after), newFace.Fits(after));
+    }
+
     private WornLook Worn(CharacterLook look) =>
         new(book.Values(look.Shape), newBody.Worn(look), newFace.Worn(look), newFace.Fits(look),
-            [.. newBody.Lights(look).Concat(newFace.Lights(look)).Distinct()], ContourBook.Values(look.Shape));
+            [.. newBody.Lights(look).Concat(newFace.Lights(look)).Distinct()], ContourBook.Values(look.Shape), newBody.Bandages(look));
 
     /// <summary>Only the first eligible join can supply a figure. Changing a hairstyle or removing a mod's bones
     /// does not reinstate a previously granted figure. Never infer a choice from height alone. An unchanged Refined of an
@@ -181,11 +200,12 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
 
     private SkinLight Light(CharacterKey key) => world.Light(key) ?? SkinLight.On;
     private bool WantsFace(CharacterKey key) => world.Face(key) ?? settings().NewFaceForEverybody;
+    private bool WantsBandages(CharacterKey key) => world.Bandages(key) ?? settings().BandagesForEverybody;
 
     // The new body and face as this character's player, or else the server, wants them, and everything in one change of the look.
     private bool Dress(EntityId player, CharacterKey key, CharacterLook look, CharacterLook next)
     {
-        next = newBody.Put(next, world.Body(key) ?? settings().NewBodyForEverybody, Light(key));
+        next = newBody.Put(next, world.Body(key) ?? settings().NewBodyForEverybody, Light(key), WantsBandages(key));
         next = newFace.Put(next, WantsFace(key), Light(key));
         next = ContourBook.SyncMirrors(next);
         return next == look || world.Set(player, next);
@@ -207,6 +227,7 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         {
             if (world.Body(key) is not null) mine = mine with { NewBody = null };
             if (world.Face(key) is not null) mine = mine with { NewFace = null };
+            if (world.Bandages(key) is not null) mine = mine with { Bandages = null };
             if (mine != Choice.None && !Put(player, null, mine)) return Now(ask.Request, key, player, false, Words.English("note.refused"));
             Welcome(player, true);
         }
@@ -218,13 +239,15 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
         var key = world.Who(player);
         if (key.Id == Guid.Empty || key.Id != wear.Character) return NotReady(wear.Request);
         int[]? values = null;
-        int[]? contours = null;
+        int[]? contours = null, face = null;
         if (wear.Values is not null)
         {
             if (!wear.Choice.Figure) return Now(wear.Request, key, player, false, "unexpected slider values");
-            if (CheckAll(book, wear.Values, out values, out contours) is { } wrong) return Now(wear.Request, key, player, false, wrong);
+            if (CheckAll(book, wear.Values, out values, out contours, out var lower, out face) is { } wrong) return Now(wear.Request, key, player, false, wrong);
+            // an older game doesn't know of the others, so it can't have meant them to go
+            if (contours is not null && !lower && world.Look(player) is { } look) contours = ContourBook.Filled(contours, ContourBook.Values(look.Shape));
         }
-        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice, contours) ? "" : Words.English("note.refused"));
+        return Now(wear.Request, key, player, false, Put(player, values, wear.Choice, contours, face) ? "" : Words.English("note.refused"));
     }
 
     public static string? Check(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values)
@@ -245,11 +268,15 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
     }
 
     /// <summary>Validates all 15 figure proportion sliders plus the own-bone contour sliders carried in <see cref="Wear"/>/<see cref="Has"/>: all of
-    /// them or none, because one that is missing would count as 0.</summary>
-    public static string? CheckAll(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values, out int[]? contours)
+    /// them, the eight of 1.1.0, or none, because one that is missing would count as 0.</summary>
+    /// <param name="lower">Whether those that came after 1.1.0 are among them. Else they are 0 in <paramref name="contours"/>, which says nothing.</param>
+    /// <param name="face">The sliders of the face, all or none of them: null from a game or a server that doesn't know them.</param>
+    public static string? CheckAll(FigureBook book, IReadOnlyList<(string Part, long Value)> input, out int[] values, out int[]? contours, out bool lower, out int[]? face)
     {
         values = new int[book.Parts.Count];
-        contours = null;
+        contours = face = null;
+        var seenFace = new bool[FaceBook.Parts.Count];
+        lower = false;
         var seenFig = new bool[values.Length];
         var seenCon = new bool[ContourBook.Parts.Count];
         var figCount = 0;
@@ -265,34 +292,49 @@ internal sealed class ServerPart(FigureBook book, NewBody newBody, NewFace newFa
                 figCount++;
                 continue;
             }
-            var ci = ContourBook.Find(part);
-            if (ci >= 0 && ContourBook.Parts[ci].Id == part)
+            if (ContourBook.FindWire(part) is >= 0 and var ci)
             {
                 if (seenCon[ci]) return $"{part} twice";
                 seenCon[ci] = true;
                 contours ??= ContourBook.Zero();
                 contours[ci] = (int)value;
+                lower |= ContourBook.Parts[ci].Since111;
+                continue;
+            }
+            if (FaceBook.FindWire(part) is >= 0 and var at)
+            {
+                if (seenFace[at]) return $"{part} twice";
+                seenFace[at] = true;
+                face ??= FaceBook.Zero();
+                face[at] = (int)value;
                 continue;
             }
             return "unknown part of the body";
         }
-        if (figCount != values.Length || (contours is not null && seenCon.Contains(false))) return "wrong number of parts";
+        if (face is not null && seenFace.Contains(false)) return "wrong number of parts";
+        if (figCount != values.Length) return "wrong number of parts";
+        for (var i = 0; contours is not null && i < seenCon.Length; i++)
+            if (!seenCon[i] && (lower || !ContourBook.Parts[i].Since111)) return "wrong number of parts";
         return null;
     }
 
     public static Has NotReady(uint request) => new(request, Guid.Empty, false, [], false, false, Loading);
 
     private Has Now(uint request, CharacterKey key, EntityId player, bool taken, string refused) => Read(player) is { } now
-        ? new Has(request, key.Id, taken, PackValues(book, now.Values, now.Contours), now.NewBody, now.NewFace, refused)
+        ? new Has(request, key.Id, taken, PackValues(book, now.Values, now.Contours, (request & Limits.KnowsLower) != 0, (request & Limits.KnowsFace) != 0 ? now.Face : null), now.NewBody, now.NewFace, refused,
+            (request & Limits.KnowsBandages) != 0 ? now.Bandages : null)
         : NotReady(request);
 
-    internal static (string Part, long Value)[] PackValues(FigureBook book, IReadOnlyList<int> values, IReadOnlyList<int>? contours)
+    /// <param name="lower">Whether the other side knows the contours that came after 1.1.0.</param>
+    /// <param name="face">Null: the other side doesn't know the sliders of the face.</param>
+    internal static (string Part, long Value)[] PackValues(FigureBook book, IReadOnlyList<int> values, IReadOnlyList<int>? contours, bool lower, IReadOnlyList<int>? face = null)
     {
-        var list = new List<(string, long)>(book.Parts.Count + ContourBook.Parts.Count);
+        var list = new List<(string, long)>(book.Parts.Count + ContourBook.Parts.Count + FaceBook.Parts.Count);
         for (var i = 0; i < book.Parts.Count; i++) list.Add((book.Parts[i].Id, values[i]));
         if (contours is not null)
             for (var i = 0; i < ContourBook.Parts.Count && i < contours.Count; i++)
-                list.Add((ContourBook.Parts[i].Id, contours[i]));
+                if (lower || !ContourBook.Parts[i].Since111) list.Add((ContourBook.Parts[i].Wire, contours[i]));
+        for (var i = 0; face is not null && i < FaceBook.Parts.Count; i++) list.Add((FaceBook.Parts[i].Id, face[i]));
         return [.. list];
     }
 }

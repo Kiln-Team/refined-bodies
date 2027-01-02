@@ -1,7 +1,13 @@
 {
-  "tab": "Figur",
-  "page": { "figures": "Figuren", "torso": "Rumpf", "arms": "Arme", "head": "Kopf", "legs": "Beine", "contours": "Konturen" },
+  "tab": { "figure": "Figur", "build": "Statur", "sculpt": "Konturen", "face": "Gesicht" },
+  "page": { "torso": "Rumpf", "limbs": "Arme & Beine", "head": "Kopf & Hals", "lower": "Gesäß & Hüfte", "bust": "Brust & Bewegung", "male": "Mann & Bewegung" },
+  "section": { "lower": "Gesäß & Hüfte", "bust": "Brust", "male": "Mann" },
+  "status": { "none": "{0}, unverändert", "one": "{0}, 1 Regler geändert", "many": "{0}, {1} Regler geändert" },
   "figure": { "game": "Original", "refined": "Refined", "slender": "Schlank", "athletic": "Athletisch", "strong": "Kräftig", "sturdy": "Stämmig" },
+  "sculpt": {
+    "natural": "Natürlich", "athletic": "Athletisch", "perky": "Straff", "hourglass": "Sanduhr", "curvy": "Kurvig", "voluptuous": "Üppig",
+    "lean": "Schlank", "full": "Kräftig"
+  },
   "part": {
     "height": "Größe", "shoulders": "Schultern", "chest": "Brust", "waist": "Taille", "hips": "Hüfte",
     "arms": "Arme", "armLength": "Armlänge", "hands": "Hände",
@@ -11,16 +17,37 @@
   "contour": {
     "breastSize": "Brustgröße", "breastLift": "Brusthöhe", "breastSpacing": "Brustabstand",
     "penisLength": "Penislänge", "penisGirth": "Penisumfang", "penisAngle": "Peniswinkel", "scrotum": "Hodensack",
-    "glutes": "Gesäß"
+    "gluteSize": "Gesäßgröße", "gluteLift": "Gesäßhöhe", "gluteSeparation": "Gesäßabstand", "gluteRoundness": "Gesäßrundung",
+    "gluteThighCurve": "Schenkelansatz", "hipWidth": "Hüftbreite"
   },
-  "detail": { "name": "Details", "noFace": "Details (Gesicht hat keine)", "both": "Körper und Gesicht", "body": "Nur Körper", "face": "Nur Gesicht", "none": "Aus" },
-  "back": "Zurück zu {0}",
-  "backDefault": "Zurück auf Standard",
+  "facePage": { "eyes": "Augen", "brows": "Brauen", "nose": "Nase", "cheeks": "Wangen", "mouth": "Mund", "jaw": "Kinn" },
+  "faceSection": { "eyes": "Augen", "brows": "Brauen", "nose": "Nase", "cheeks": "Wangen & Ohren", "mouth": "Mund", "jaw": "Kiefer & Kinn" },
+  "faceShape": { "default": "Standard", "soft": "Sanft", "sculpted": "Markant", "chiseled": "Kantig", "rugged": "Rau", "elven": "Elfisch", "noble": "Edel", "youthful": "Jugendlich" },
+  "facePart": {
+    "eyeSize": "Augengröße", "eyeHeight": "Augenhöhe", "eyeSpacing": "Augenabstand", "eyeDepth": "Augentiefe", "eyeTilt": "Augenneigung",
+    "browHeight": "Brauenhöhe", "browDepth": "Brauentiefe", "browAngle": "Brauenwinkel", "browSpacing": "Brauenabstand",
+    "noseLength": "Nasenlänge", "noseWidth": "Nasenbreite", "bridgeDepth": "Rückenhöhe", "bridgeWidth": "Rückenbreite", "noseTipUp": "Spitze nach oben", "noseTipOut": "Spitze nach vorn", "nostrilWidth": "Nasenflügel",
+    "cheekboneHeight": "Jochbeinhöhe", "cheekboneWidth": "Jochbeinbreite", "cheekboneDepth": "Jochbeintiefe", "cheekFullness": "Wangenfülle", "earSize": "Ohrengröße", "earFlare": "Ohrenwinkel", "earPoint": "Ohrenspitze",
+    "mouthHeight": "Mundhöhe", "mouthWidth": "Mundbreite", "mouthDepth": "Mundtiefe", "upperLip": "Oberlippe", "lowerLip": "Unterlippe", "mouthCorners": "Mundwinkel",
+    "jawWidth": "Kieferbreite", "jawHeight": "Kieferhöhe", "chinLength": "Kinnlänge", "chinWidth": "Kinnbreite", "chinOut": "Kinn nach vorn"
+  },
+  "wearDetailedFace": "Detailliertes Gesicht anlegen",
+  "bounce": "Federung % (dein PC)",
+  "bounceAt": { "off": "Aus", "soft": "Sanft", "usual": "Normal", "strong": "Stark", "most": "Maximal" },
+  "detail": { "name": "Details", "noFace": "Details (Gesicht hat keine)", "both": "Körper und Gesicht", "body": "Nur Körper", "face": "Nur Gesicht", "none": "Original" },
+  "bandages": { "name": "Bandagen", "on": "An", "off": "Aus" },
+  "reset": "{0} zurücksetzen",
+  "resetTo": "{0} zurück auf {1}",
+  "resetAll": "Alles zurück auf {0}",
   "keep": "Figur behalten",
   "note": {
     "unseen": "Die große Figur kann deine Änderungen hier nicht zeigen.",
     "loading": "Dein Charakter wird noch geladen.",
     "noMod": "Dieser Server hat Refined Bodies nicht. Deine Figur bleibt hier nicht erhalten.",
+    "oldServer": "Dieser Server hat ein älteres Refined Bodies und behält hier nur die Gesäßgröße.",
+    "oldServerFace": "Dieser Server hat ein älteres Refined Bodies und behält dein Gesicht nicht.",
+    "gameFace": "Du trägst das Gesicht des Spiels. Die Regler brauchen das detaillierte.",
+    "otherFace": "Dieses Gesicht hat keine detaillierte Version. Die Regler ändern es nicht.",
     "notKept": "Nicht behalten: {0}",
     "refused": "Der Server hat die Änderung abgelehnt.",
     "otherMod": "Ein anderer Mod hat die Änderung abgelehnt.",

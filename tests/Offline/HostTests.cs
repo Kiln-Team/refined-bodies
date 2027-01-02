@@ -223,12 +223,12 @@ public sealed class HostTests : IDisposable
         var tab = rig.OpenBarber();
         rig.RunPosted();
 
-        tab.SlideContour(ContourBook.Glutes, 35);
+        tab.SlideContour(ContourBook.GluteSize, 35);
         tab.Keep();
         rig.RunPosted();
         Assert.False(rig.Shown.Unsaved);
-        Assert.Equal(35, rig.Shown.Contours![ContourBook.Glutes]);
-        Assert.Equal(35, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.Glutes]);
+        Assert.Equal(35, rig.Shown.Contours![ContourBook.GluteSize]);
+        Assert.Equal(35, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.GluteSize]);
         tab.Close(false, Guid.Empty);
         rig.Live.Closed();
         rig.Live.Dispose();
@@ -272,7 +272,7 @@ public sealed class HostTests : IDisposable
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => KeepsDraft;
         public bool Ask(Where where, Action<Known> answer) => Live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, int[]? face, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, face, choice, answer);
         public void Remember(Guid character, Choice choice) => Live.Remember(character, choice);
         public NewBody NewBody { get; }
         public NewFace NewFace => Faces.None;
@@ -315,6 +315,8 @@ public sealed class HostTests : IDisposable
         public bool? Body(CharacterKey key) => Switch;
         public bool? Face(CharacterKey key) => FaceSwitch;
         public SkinLight? Light(CharacterKey key) => Skin;
+        public bool? Wraps;
+        public bool? Bandages(CharacterKey key) => Wraps;
 
         public void Record(CharacterKey key, Choice choice)
         {
@@ -322,6 +324,7 @@ public sealed class HostTests : IDisposable
             Switch = choice.NewBody ?? Switch;
             FaceSwitch = choice.NewFace ?? FaceSwitch;
             Skin = choice.Light ?? Skin;
+            Wraps = choice.Bandages ?? Wraps;
         }
 
         public bool Set(EntityId player, CharacterLook look)

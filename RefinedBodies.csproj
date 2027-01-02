@@ -7,8 +7,8 @@
   <PropertyGroup>
     <KilnModId>refined-bodies</KilnModId>
     <KilnModName>Refined Bodies</KilnModName>
-    <Version>1.1.0</Version>
-    <Description>High resolution bodies, faces and hair for your character: a new body for women and one for men with soft-tissue contour sliders and spring physics, a finer version of each of the game's 25 faces, new models for all 39 hairstyles and 13 beards, and loose hair that swings. Pick one of six figures or shape your own with 15 proportion sliders plus soft-tissue contour sliders in the character creator and at the barber. It stays the character you made, displays in the main menu, and armor follows the figure.</Description>
+    <Version>1.1.1</Version>
+    <Description>High resolution bodies, faces and hair for your character: a new body for women and one for men with soft-tissue contour sliders and spring physics, a finer version of each of the game's 25 faces with live 34-slider face sculpting, new models for all 39 hairstyles and 13 beards, and loose hair that swings. Pick one of six figures or shape your own in four tabs of the character creator and the barber: 15 proportion sliders, bust and six lower-body contour sliders, live face sculpting, and smart armor anti-clipping.</Description>
     <Authors>Felup</Authors>
     <AssemblyName>RefinedBodies</AssemblyName>
     <RootNamespace>RefinedBodies</RootNamespace>
@@ -16,7 +16,7 @@
     <KilnSide>both</KilnSide>
     <!-- Kiln itself shows figures to players without the mod, but body models and the bones of moving hair can't be sent: every player needs the mod. -->
     <KilnClients>mod</KilnClients>
-    <KilnServices>Blocks;Chat;Client;Network;Players;Saves;Ui;Visuals</KilnServices>
+    <KilnServices>Blocks;Chat;Client;Network;Players;Saves;Ui;Visuals;World</KilnServices>
     <KilnGameIds>None</KilnGameIds>
     <!-- update checks (the launcher, `kiln updates check`): releases on GitHub tagged v<version> with KilnPack's release zip, under its own name -->
     <KilnUpdatesRepository>Kiln-Team/refined-bodies</KilnUpdatesRepository>

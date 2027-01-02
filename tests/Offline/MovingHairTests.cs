@@ -63,7 +63,7 @@ public sealed class MovingHairTests
     {
         var steps = Steps(Folder());
         var sets = MovingHair.Read(File.ReadAllText(Path.Combine(Folder(), MovingHair.Recipe)));
-        Assert.Equal(19, steps.Count);
+        Assert.Equal(17, steps.Count);
         Assert.Equal(steps.Keys.Order(), sets.Keys.Order());
         foreach (var (name, step) in steps)
         {
@@ -152,7 +152,7 @@ public sealed class MovingHairTests
         WithLoaded(drawn, null, (kiln, mod, steps) =>
         {
             Assert.True(mod.IsLoaded, mod.Error ?? kiln.DumpLogs());
-            Assert.True(kiln.HasLog("Hair that moves: 19 of 19", mod.Id), kiln.DumpLogs());
+            Assert.True(kiln.HasLog("Hair that moves: 17 of 17", mod.Id), kiln.DumpLogs());
             var list = Catalogue();
             Assert.Equal(steps.Keys.Select(n => "refined-bodies:" + n).Order(), list.Keys.Order());
             foreach (var (name, step) in steps)
@@ -171,7 +171,7 @@ public sealed class MovingHairTests
         WithLoaded(Finished, doc => FindStep(doc, "hair_braid_01")["tool"] = "modelcook", (kiln, mod, steps) =>
         {
             Assert.True(mod.IsLoaded, mod.Error ?? kiln.DumpLogs());
-            Assert.True(kiln.HasLog("Hair that moves: 19 of 19", mod.Id), kiln.DumpLogs());
+            Assert.True(kiln.HasLog("Hair that moves: 17 of 17", mod.Id), kiln.DumpLogs());
             foreach (var name in steps.Keys) Assert.NotNull(Blocks.Find(name, mod.Id));
             Assert.Equal(steps.Keys.Select(n => "refined-bodies:" + n).Order(), Catalogue().Keys.Order());
         });
@@ -183,7 +183,7 @@ public sealed class MovingHairTests
             Assert.True(mod.IsLoaded, mod.Error ?? kiln.DumpLogs());
             Assert.True(kiln.HasLog("The hair hair_braid_01 doesn't move:", mod.Id), kiln.DumpLogs());
             Assert.False(kiln.HasLog("can't be read", mod.Id), kiln.DumpLogs());
-            Assert.True(kiln.HasLog("Hair that moves: 18 of 19", mod.Id), kiln.DumpLogs());
+            Assert.True(kiln.HasLog("Hair that moves: 16 of 17", mod.Id), kiln.DumpLogs());
             Assert.Null(Blocks.Find("hair_braid_01", mod.Id));
             var list = Catalogue();
             foreach (var name in steps.Keys.Where(n => n != "hair_braid_01"))

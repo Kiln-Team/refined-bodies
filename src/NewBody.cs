@@ -49,74 +49,107 @@ internal static class SkinLights
 
     /// <summary>The look with one of our parts, or the game's own, laid over what the character wears: at the barber the draft doesn't tell what
     /// that is, and the figure on the screen can only be given another part, not have one taken off. What another mod gave it, or hid, stays.</summary>
-    public static CharacterLook Over(CharacterLook look, BodyPartSlot slot, IEnumerable<(LookItemRef Part, SkinLight Light)> ours, bool on,
-        SkinLight light, LookItemRef? worn, LookItemRef? game)
+    /// <param name="ours">All of ours for the slot, however they look.</param>
+    /// <param name="put">The one of them to wear. Null: the game's.</param>
+    public static CharacterLook Over(CharacterLook look, BodyPartSlot slot, IEnumerable<LookItemRef> ours, bool on, LookItemRef? put, LookItemRef? worn, LookItemRef? game)
     {
-        if (look.Part(slot) is not null || (worn is not null && ours.All(p => p.Part != worn))) return look;
-        var part = on ? Pick(ours, light) : worn is null ? null : game;
+        if (look.Part(slot) is not null || (worn is { } other && !ours.Contains(other))) return look;
+        var part = on ? put : worn is null ? null : game;
         return part is { } shown && shown != worn ? look.WithPart(slot, shown) : look;
     }
 }
 
 /// <summary>The new body models: this mod's body parts called "body-..." (blocks/body.json, "bodyParts"), each once for every light under the
 /// skin. None in the package: the switch doesn't show and nothing here does anything. The heads ("head-...") have a switch of their own.</summary>
-internal sealed class NewBody(Func<IReadOnlyList<(BodyPartSlot Slot, LookItemRef Part, SkinLight Light)>> parts)
+/// <param name="parts">The body as it comes: with bandages on its arms, hands, lower legs and feet.</param>
+/// <param name="bare">The pieces with bandages once more without them, "body-hands-bare". Null or none: the bandages stay on.</param>
+internal sealed class NewBody(Func<IReadOnlyList<(BodyPartSlot Slot, LookItemRef Part, SkinLight Light)>> parts,
+    Func<IReadOnlyList<(BodyPartSlot Slot, LookItemRef Part, SkinLight Light)>>? bare = null)
 {
-    public static NewBody OfThisMod { get; } = new(() =>
+    // At the end, for the nude add-on knows our parts by how their names begin
+    internal const string BareName = "-bare";
+
+    public static NewBody OfThisMod { get; } = new(() => Ours(false), () => Ours(true));
+
+    private static IReadOnlyList<(BodyPartSlot, LookItemRef, SkinLight)> Ours(bool bare) =>
         [.. from p in CharacterCatalog.AllParts where p.IsMod
-            let ours = SkinLights.Of(p.BlockKey) where ours?.Name.StartsWith("body-", StringComparison.Ordinal) == true
-            select (p.Part, p.Id, ours.Value.Light)]);
+            let ours = SkinLights.Of(p.BlockKey)
+            where ours?.Name.StartsWith("body-", StringComparison.Ordinal) == true && ours.Value.Name.EndsWith(BareName, StringComparison.Ordinal) == bare
+            select (p.Part, p.Id, ours.Value.Light)];
 
-    public bool Exists => parts().Count > 0;
+    private List<(BodyPartSlot Slot, LookItemRef Part, SkinLight Light, bool Bare)> All() =>
+        [.. parts().Select(p => (p.Slot, p.Part, p.Light, false)), .. (bare?.Invoke() ?? []).Select(p => (p.Slot, p.Part, p.Light, true))];
 
-    public bool Has(SkinLight light) => parts().Any(p => p.Light == light);
+    public bool Exists => All().Count > 0;
+
+    /// <summary>Whether the bandages can come off.</summary>
+    public bool HasBare => bare?.Invoke().Count > 0;
+
+    public bool Has(SkinLight light) => All().Any(p => p.Light == light);
 
     /// <summary>Whether the look wears any of the parts.</summary>
-    public bool IsOn(CharacterLook look) => parts().Any(p => look.Part(p.Slot) == p.Part);
+    public bool IsOn(CharacterLook look) => All().Any(p => look.Part(p.Slot) == p.Part);
 
     /// <summary>What the look wears in the new body's slots.</summary>
     public WornModel Worn(CharacterLook look)
     {
-        var all = parts();
+        var all = All();
         if (all.Any(p => look.Part(p.Slot) == p.Part)) return WornModel.Detailed;
         return all.Count > 0 && all.GroupBy(p => p.Slot).All(s => look.Part(s.Key) is { } worn && s.All(p => p.Part != worn))
             ? WornModel.Other : WornModel.Game;
     }
 
+    /// <summary>Whether the look's parts of ours have their bandages. Null: it wears none that comes without.</summary>
+    public bool? Bandages(CharacterLook look)
+    {
+        bool? on = null;
+        foreach (var slot in All().GroupBy(p => p.Slot).Where(s => s.Any(p => p.Bare)))
+            foreach (var p in slot)
+                if (look.Part(slot.Key) == p.Part)
+                    if (p.Bare) return false;
+                    else on = true;
+        return on;
+    }
+
     public IEnumerable<SkinLight> Lights(CharacterLook look) =>
-        from p in parts() where look.Part(p.Slot) == p.Part select p.Light;
+        from p in All() where look.Part(p.Slot) == p.Part select p.Light;
 
     /// <summary>The light of any part of ours worn in these slots, or null.</summary>
     public SkinLight? LightOf(Func<BodyPartSlot, LookItemRef?> worn)
     {
-        foreach (var slot in parts().GroupBy(p => p.Slot))
+        foreach (var slot in All().GroupBy(p => p.Slot))
             if (worn(slot.Key) is { } item)
                 foreach (var p in slot)
                     if (p.Part == item) return p.Light;
         return null;
     }
 
-    /// <summary>The look with the new body, or with the game's; <paramref name="on"/> null: as it is. Ours always with that light. A part
-    /// another mod or a server gave the character stays.</summary>
-    public CharacterLook Put(CharacterLook look, bool? on, SkinLight light = SkinLight.On)
+    /// <summary>The look with the new body, or with the game's; <paramref name="on"/> null: as it is. Ours always with that light, and with or
+    /// without bandages. A part another mod or a server gave the character stays.</summary>
+    public CharacterLook Put(CharacterLook look, bool? on, SkinLight light = SkinLight.On, bool bandages = true)
     {
-        foreach (var slot in parts().GroupBy(p => p.Slot))
+        foreach (var slot in All().GroupBy(p => p.Slot))
         {
             var worn = look.Part(slot.Key);
             if (worn is not null && slot.All(p => p.Part != worn)) continue;
-            var part = on ?? worn is not null ? SkinLights.Pick(slot.Select(p => (p.Part, p.Light)), light) : null;
+            var part = on ?? worn is not null ? Pick(slot, light, bandages) : null;
             if (part != worn) look = part is { } ours ? look.WithPart(slot.Key, ours) : look.WithoutPart(slot.Key);
         }
         return look;
     }
 
     /// <summary>The look the large figure shows at the barber, with the new body or with the game's (<see cref="SkinLights.Over"/>).</summary>
-    public CharacterLook Show(CharacterLook look, bool on, SkinLight light, Func<BodyPartSlot, LookItemRef?> worn, Func<BodyPartSlot, LookItemRef?> game)
+    public CharacterLook Show(CharacterLook look, bool on, SkinLight light, bool bandages, Func<BodyPartSlot, LookItemRef?> worn, Func<BodyPartSlot, LookItemRef?> game)
     {
-        foreach (var slot in parts().GroupBy(p => p.Slot))
-            look = SkinLights.Over(look, slot.Key, slot.Select(p => (p.Part, p.Light)), on, light, worn(slot.Key), game(slot.Key));
+        foreach (var slot in All().GroupBy(p => p.Slot))
+            look = SkinLights.Over(look, slot.Key, slot.Select(p => p.Part), on, Pick(slot, light, bandages), worn(slot.Key), game(slot.Key));
         return look;
     }
+
+    // A piece without bandages of its own has only the one way it comes.
+    private static LookItemRef? Pick(IEnumerable<(BodyPartSlot, LookItemRef Part, SkinLight Light, bool Bare)> slot, SkinLight light, bool bandages) =>
+        (bandages ? null : SkinLights.Pick(slot.Where(p => p.Bare).Select(p => (p.Part, p.Light)), light)) ??
+        SkinLights.Pick(slot.Where(p => !p.Bare).Select(p => (p.Part, p.Light)), light);
 }
 
 /// <summary>Our versions of faces the game has: this mod's body parts called "head-...". Each stands in for one face, only while the
@@ -186,7 +219,7 @@ internal sealed class NewFace(Func<IReadOnlyList<(CharacterPresetRef Face, BodyT
 
     /// <summary>The look the large figure shows at the barber, with our version of its face or with the game's (<see cref="SkinLights.Over"/>).</summary>
     public CharacterLook Show(CharacterLook look, bool on, SkinLight light, Func<BodyPartSlot, LookItemRef?> worn, Func<BodyPartSlot, LookItemRef?> game) =>
-        SkinLights.Over(look, BodyPartSlot.Head, For(look), on, light, worn(BodyPartSlot.Head), game(BodyPartSlot.Head));
+        SkinLights.Over(look, BodyPartSlot.Head, For(look).Select(f => f.Part), on, SkinLights.Pick(For(look), light), worn(BodyPartSlot.Head), game(BodyPartSlot.Head));
 
     private static (string, CharacterPresetRef, BodyType, string)[] Read(string json)
     {
@@ -207,7 +240,7 @@ internal sealed class NewFace(Func<IReadOnlyList<(CharacterPresetRef Face, BodyT
 /// <summary>What a player chose for one character; travels with the character.</summary>
 internal sealed class BodyChoice
 {
-    public const string Key = "new-body", FaceKey = "new-face";
+    public const string Key = "new-body", FaceKey = "new-face", BandagesKey = "bandages";
 
     public bool On { get; set; }
 }
@@ -242,6 +275,10 @@ public sealed class ServerSettings
     [Comment("On: every character whose face has a detailed version wears it, until its player switches it off in the " +
         "barber. Every other face stays. Off: only characters whose player switched it on have it.")]
     public bool NewFaceForEverybody { get; set; } = true;
+
+    [Comment("On: the detailed body has bandages on its arms, hands, lower legs and feet, until its player takes them off. Off: it has " +
+        "none, until its player puts them on.")]
+    public bool BandagesForEverybody { get; set; } = true;
 
     [Comment("Give Refined once to characters without a figure or any bone sizes. Original and /figure off keep the game's figure.")]
     public bool NewFigureForEverybody { get; set; } = true;

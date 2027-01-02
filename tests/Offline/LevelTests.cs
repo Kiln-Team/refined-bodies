@@ -13,6 +13,9 @@ public sealed class LevelTests
 {
     private static readonly string[] Lights = ["", "unlit-", "strong-"];
 
+    /// <summary>The pieces that come once more without their bandages (since 1.1.1).</summary>
+    private static readonly string[] Bare = ["upper-arms-bare", "lower-arms-bare", "hands-bare", "lower-legs-bare", "feet-bare"];
+
     /// <summary>A point as the game sees it: place, normal, place on the sheet, joints, weights, byte for byte.</summary>
     private sealed record Mesh(string Material, string[] Points, (int X, int Y, int Z)[] Places, int[] Triangles)
     {
@@ -114,7 +117,8 @@ public sealed class LevelTests
     private static void CheckLevels(string stage)
     {
         var files = Files(stage);
-        Assert.Equal(11 * 2 * Lights.Length, files.Count);
+        Assert.Equal((11 + Bare.Length) * 2 * Lights.Length, files.Count);
+        Assert.All(Bare, b => Assert.True(files.ContainsKey(("female", "body-" + b)), b));
         foreach (var ((sex, part), (levels, _)) in files)
         {
             Assert.True(levels.Length >= 5, $"{part}, {sex}: {levels.Length} levels");
@@ -135,7 +139,7 @@ public sealed class LevelTests
 
     private static void WriteStage(string dir, (string Sex, string Part)? dropLast = null, (string Sex, string Part)? shiftSize = null)
     {
-        string[] parts = ["neck", "collar", "chest", "waist", "crotch", "upper-arms", "lower-arms", "hands", "upper-legs", "lower-legs", "feet"];
+        string[] parts = ["neck", "collar", "chest", "waist", "crotch", "upper-arms", "lower-arms", "hands", "upper-legs", "lower-legs", "feet", .. Bare];
         int[] counts = [20, 10, 5, 3, 2, 1];
         double[] baseSizes = [0, 0.0014, 0.0028, 0.0056, 0.0112, 0.0224];
         var meshes = counts.Select(Glb).ToArray();
@@ -225,12 +229,14 @@ public sealed class LevelTests
     }
 
     [Theory]
-    [InlineData("male")]
-    [InlineData("female")]
-    public void The_rings_between_the_parts_are_the_same_in_every_level(string sex)
+    [InlineData("male", false)]
+    [InlineData("female", false)]
+    [InlineData("male", true)]
+    [InlineData("female", true)]
+    public void The_rings_between_the_parts_are_the_same_in_every_level(string sex, bool bare)
     {
         var stage = Stage();
-        var parts = Files(stage).Where(f => f.Key.Sex == sex && f.Key.Part.StartsWith("body-")).ToDictionary(f => f.Key.Part, f => f.Value.Models.Select(l => Read(Path.Combine(stage, l))).ToArray());
+        var parts = Files(stage).Where(f => f.Key.Sex == sex && f.Key.Part.StartsWith("body-") && Worn(f.Key.Part, bare)).ToDictionary(f => f.Key.Part, f => f.Value.Models.Select(l => Read(Path.Combine(stage, l))).ToArray());
         var edges = parts.ToDictionary(p => p.Key, p => Ends(p.Value[0]));
         foreach (var head in Directory.GetDirectories(Path.Combine(stage, "models"), $"head-{sex}-*")) edges[head] = Ends(Read(Path.Combine(head, "l0.glb")).Where(m => m.Material.Contains("skin")));
         foreach (var (part, levels) in parts)
@@ -247,6 +253,8 @@ public sealed class LevelTests
             }
         }
 
+        // one body at a time: a piece with bandages never meets the same one without
+        static bool Worn(string part, bool bare) => part.EndsWith("-bare") ? bare : !bare || !Bare.Contains(part["body-".Length..] + "-bare");
         static HashSet<(int, int, int)> Ends(IEnumerable<Mesh> meshes) => [.. meshes.SelectMany(m => m.Edges()).SelectMany(e => new[] { e.A, e.B })];
         // of a point: its place (24 letters), and after its normal and its place on the sheet (40) its joints and weights
         static (HashSet<string> Points, HashSet<((int, int, int), (int, int, int))> Lines) Ring(Mesh[] meshes, HashSet<(int, int, int)> ring) => (

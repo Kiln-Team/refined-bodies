@@ -1,5 +1,17 @@
 # Changes
 
+## 1.1.1
+
+Needs Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer, on the server and for every player.
+
+- **Reworked 4-tab Character Creator & Barber UI:** split into **Body**, **Tune**, **Sculpt**, and **Face** tabs with clean transparent icons, preset shortcuts, and live preview.
+- **Six lower-body contour sliders (`R3D`):** **Glute Size**, **Glute Lift**, **Glute Separation**, **Glute Roundness**, **Glute–Thigh Curve**, and **Hip Width**, engineered for a smooth convex dome and seamless hip-to-thigh curve across every LOD.
+- **In-game Face Sculpting (`Face` tab & `/face`):** 34 live facial sliders (brow, eyes, nose, cheeks, lips, jaw, chin, ears) with 6 presets per sex and dedicated Eyes/Head camera views, saved per character and synced in multiplayer.
+- **Smart armor anti-clipping (`/figure armorfit auto|off`):** automatically tucks soft tissue under incompatible chest and leg armor while leaving tailored `:body-bones` / `*-body-bones` add-on sets at full shape.
+- **Multi-rig contour mirroring:** supports add-ons with multiple `*-body-bones` sets (such as the 21-set Vanity Collection).
+- **Tucked hood hair fix:** fixed `hair_dread_braids_long_back_hood` and `hair_mohawk_dreads_long_back_hood` poking through the back of hoods.
+- **Companion add-ons:** updated **Nude Add-on (`1.1.1`, 18+)** synced to the six lower-body sliders, and added **Vanity Collection (`1.0.0`, 18+)** (21 complete 5-piece cosmetic sets, 105 pieces, 250 cloth strands).
+
 ## 1.1.0
 
 Needs Kiln 0.2.0-dev.33.46 (or 1.0.3-beta.1) or newer, on the server and for every player.

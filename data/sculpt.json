@@ -1,0 +1,17 @@
+{
+  "about": "The one-click shapes of the Sculpt tab, for each sex: values of the contour sliders (src/Figure/ContourBook.cs) in steps of 5. One that isn't named is 0. Their names are in locales/.",
+  "female": [
+    { "id": "natural" },
+    { "id": "athletic", "breastSize": -35, "breastLift": 35, "gluteSize": 15, "gluteLift": 40, "gluteRoundness": 15, "gluteThighCurve": 10, "hipWidth": -10 },
+    { "id": "perky", "breastSize": 10, "breastLift": 60, "breastSpacing": 10, "gluteSize": 20, "gluteLift": 70, "gluteRoundness": 35, "gluteThighCurve": -10 },
+    { "id": "hourglass", "breastSize": 35, "breastLift": 15, "gluteSize": 35, "gluteLift": 15, "gluteRoundness": 20, "gluteThighCurve": 40, "hipWidth": 65 },
+    { "id": "curvy", "breastSize": 50, "gluteSize": 55, "gluteLift": 10, "gluteRoundness": 35, "gluteThighCurve": 50, "hipWidth": 45 },
+    { "id": "voluptuous", "breastSize": 85, "breastLift": -10, "gluteSize": 85, "gluteSeparation": 10, "gluteRoundness": 45, "gluteThighCurve": 65, "hipWidth": 80 }
+  ],
+  "male": [
+    { "id": "natural" },
+    { "id": "lean", "penisGirth": -10, "scrotum": -10, "gluteSize": -35, "gluteLift": 10, "gluteRoundness": -25, "gluteThighCurve": -20, "hipWidth": -20 },
+    { "id": "athletic", "penisLength": 15, "penisGirth": 10, "gluteSize": 30, "gluteLift": 35, "gluteRoundness": 20, "gluteThighCurve": 20, "hipWidth": -10 },
+    { "id": "full", "penisLength": 35, "penisGirth": 30, "scrotum": 25, "gluteSize": 70, "gluteLift": 10, "gluteRoundness": 35, "gluteThighCurve": 45, "hipWidth": 40 }
+  ]
+}

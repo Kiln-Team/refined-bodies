@@ -1,10 +1,9 @@
 {
-  "about": "What the tab shows: its pages with their parts, and the figures one can pick beside the game's body and the refined one of figure.json. Their names are in locales/, their portraits are portrait-<sex>-<id>.png. A part a figure doesn't name is 0.",
+  "about": "What the tabs show: the pages of the Build tab with their parts, and the figures one can pick beside the game's body and the refined one of figure.json. Their names are in locales/, their portraits are portrait-<sex>-<id>.png. A part a figure doesn't name is 0.",
   "pages": [
     { "id": "torso", "parts": ["height", "shoulders", "chest", "waist", "hips"] },
-    { "id": "arms", "parts": ["arms", "armLength", "hands"] },
-    { "id": "head", "parts": ["neck", "neckLength", "head"] },
-    { "id": "legs", "parts": ["thighs", "calves", "feet", "legLength"] }
+    { "id": "limbs", "parts": ["arms", "armLength", "hands", "thighs", "calves", "feet", "legLength"] },
+    { "id": "head", "parts": ["head", "neck", "neckLength"] }
   ],
   "figures": [
     { "id": "slender",

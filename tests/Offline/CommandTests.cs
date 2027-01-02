@@ -211,6 +211,8 @@ public sealed class CommandTests
         public bool? Body(CharacterKey key) => Switch;
         public bool? Face(CharacterKey key) => FaceSwitch;
         public SkinLight? Light(CharacterKey key) => Skin;
+        public bool? Wraps;
+        public bool? Bandages(CharacterKey key) => Wraps;
 
         public void Record(CharacterKey key, Choice choice)
         {
@@ -218,6 +220,7 @@ public sealed class CommandTests
             Switch = choice.NewBody ?? Switch;
             FaceSwitch = choice.NewFace ?? FaceSwitch;
             Skin = choice.Light ?? Skin;
+            Wraps = choice.Bandages ?? Wraps;
         }
 
         public bool Set(EntityId player, CharacterLook look)

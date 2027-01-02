@@ -174,7 +174,7 @@ public sealed class PendingChoicesTests
         {
             Key = new CharacterKey(1, id);
             Current = look;
-            BodySwitch = FaceSwitch = null;
+            BodySwitch = FaceSwitch = Wraps = null;
             Skin = null;
         }
 
@@ -184,12 +184,15 @@ public sealed class PendingChoicesTests
         public bool? Body(CharacterKey key) => BodySwitch;
         public bool? Face(CharacterKey key) => FaceSwitch;
         public SkinLight? Light(CharacterKey key) => Skin;
+        public bool? Wraps;
+        public bool? Bandages(CharacterKey key) => Wraps;
         public void Record(CharacterKey key, Choice choice)
         {
             if (choice.Figure) Marked[key] = OldFigures.Embedded.Count;
             BodySwitch = choice.NewBody ?? BodySwitch;
             FaceSwitch = choice.NewFace ?? FaceSwitch;
             Skin = choice.Light ?? Skin;
+            Wraps = choice.Bandages ?? Wraps;
         }
         public bool Set(EntityId player, CharacterLook look)
         {

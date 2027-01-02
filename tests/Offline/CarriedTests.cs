@@ -143,6 +143,7 @@ public sealed class CarriedTests
         public bool? Body(CharacterKey key) => real.Body(key);
         public bool? Face(CharacterKey key) => real.Face(key);
         public SkinLight? Light(CharacterKey key) => real.Light(key);
+        public bool? Bandages(CharacterKey key) => real.Bandages(key);
         public void Record(CharacterKey key, Choice choice) => real.Record(key, choice);
     }
 }

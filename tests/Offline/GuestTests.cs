@@ -3,6 +3,7 @@ using Kiln;
 using RefinedBodies.Editor;
 using RefinedBodies.Figure;
 using RefinedBodies.Net;
+using Limits = RefinedBodies.Net.Limits;
 
 namespace RefinedBodies.Offline;
 
@@ -226,13 +227,169 @@ public sealed class GuestTests : IDisposable
         var tab = rig.OpenBarber();
         rig.Deliver();
 
-        tab.SlideContour(ContourBook.Glutes, -45);
+        tab.SlideContour(ContourBook.GluteSize, -45);
         tab.Keep();
         rig.Deliver();
         Assert.False(rig.Shown.Unsaved);
-        Assert.Equal(-45, rig.Shown.Contours![ContourBook.Glutes]);
-        Assert.Equal(-45, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.Glutes]);
+        Assert.Equal(-45, rig.Shown.Contours![ContourBook.GluteSize]);
+        Assert.Equal(-45, ContourBook.Values(rig.World.Current!.Shape)[ContourBook.GluteSize]);
         tab.Close(false, Guid.Empty);
+        rig.Live.Dispose();
+    }
+
+    [Fact]
+    public void A_guest_and_a_server_that_both_know_the_six_lower_sliders_exchange_all_of_them()
+    {
+        var rig = new Rig(_dir);
+        rig.Live.Step();
+        rig.Deliver();
+        var tab = rig.OpenBarber();
+        rig.Deliver();
+        Assert.True(rig.Shown.LowerKept);
+        tab.PickSculpt(5);
+        tab.SlideContour(ContourBook.GluteSeparation, -35);
+        tab.Keep();
+        rig.Deliver();
+        int[] wanted = [.. SculptBook.Embedded.For(BodyType.Female)[5].Values];
+        wanted[ContourBook.GluteSeparation] = -35;
+        Assert.Equal((false, ""), (rig.Shown.Unsaved, rig.Shown.Note));
+        Assert.Equal(wanted, rig.Shown.Contours);
+        Assert.Equal(wanted, ContourBook.Values(rig.World.Current!.Shape));
+        Assert.Equal(62, rig.Client.Wears.Single().Values!.Count);          // and the face with them
+        rig.Live.Dispose();
+    }
+
+    /// <summary>1.1.0 and the first 1.1.1 refuse a request with a name they don't know, whole.</summary>
+    [Fact]
+    public void A_server_from_before_the_six_lower_sliders_is_sent_only_what_it_knows()
+    {
+        var rig = new Rig(_dir, old: true);
+        var saved = ContourBook.Zero();
+        (saved[ContourBook.GluteSize], saved[ContourBook.HipWidth]) = (20, 45);
+        rig.World.Current = new() { Shape = ContourBook.With(BodyShape.Normal, saved, _ => []) };
+        rig.Draft = rig.World.Current;
+        rig.KeepsDraft = true;
+        rig.Live.Step();
+        rig.Deliver();
+        var tab = rig.OpenBarber();
+        rig.Deliver();
+        Assert.Equal((true, false, 45), (rig.Shown.Ready, rig.Shown.LowerKept, rig.Shown.Contours[ContourBook.HipWidth]));
+        tab.SlideContour(ContourBook.GluteLift, 50);
+        Assert.False(rig.Shown.Unsaved);
+        tab.SlideContour(ContourBook.GluteSize, 60);
+        tab.SlideContour(ContourBook.BreastSize, 30);
+        tab.Keep();
+        rig.Deliver();
+        Assert.Equal((false, "", 60, 30), (rig.Shown.Unsaved, rig.Shown.Note, rig.Shown.Contours[ContourBook.GluteSize], rig.Shown.Contours[ContourBook.BreastSize]));
+        Assert.Equal(23, rig.Client.Wears.Single().Values!.Count);
+        Assert.Empty(rig.Client.Warnings);
+        tab.Close(false, Guid.Empty);
+        rig.Live.Closed();
+
+        // the next server is a new one
+        rig.Client.World = 2;
+        rig.Old = false;
+        rig.Live.Step();
+        rig.Deliver();
+        rig.OpenBarber();
+        rig.Deliver();
+        Assert.True(rig.Shown.LowerKept);
+        rig.Live.Dispose();
+    }
+
+    [Fact]
+    public void A_guest_from_before_the_six_lower_sliders_gets_what_it_can_read_and_leaves_the_others_alone()
+    {
+        var rig = new Rig(_dir);
+        var me = rig.World.Key.Id;
+        var saved = ContourBook.Zero();
+        foreach (var part in ContourBook.LowerParts) saved[part] = 5 * part;
+        rig.World.Current = new() { Shape = ContourBook.With(BodyShape.Normal, saved, _ => []) };
+        foreach (var request in new[] { 7u, 7 | Limits.KnowsBandages })
+            Assert.Equal(["scrotum", "glutes"], rig.Server.Answer(new Ask(request, []), new(1)).Values.Select(v => v.Part).TakeLast(2));
+        Assert.Equal("hipWidth", rig.Server.Answer(new Ask(7 | Limits.KnowsLower, []), new(1)).Values[^1].Part);
+
+        saved[ContourBook.GluteSize] = -50;
+        var answer = rig.Server.Answer(new Wear(8, me, Choice.None with { Figure = true }, ServerPart.PackValues(Book, new int[Book.Parts.Count], saved, lower: false)), new(1));
+        Assert.Equal(("", ("glutes", -50L)), (answer.Refused, answer.Values[^1]));
+        Assert.Equal(saved, ContourBook.Values(rig.World.Current!.Shape));
+        rig.Live.Dispose();
+    }
+
+    private static int[] Face(params (string Slider, int Value)[] set)
+    {
+        var values = FaceBook.Zero();
+        foreach (var (slider, value) in set) values[FaceBook.FindWire(slider)] = value;
+        return values;
+    }
+
+    [Fact]
+    public void A_guest_s_face_goes_to_a_server_that_knows_it_and_comes_back_at_the_next_visit()
+    {
+        var rig = new Rig(_dir, face: Faces.Ours);
+        rig.World.Current = Faces.Ours.Put(Faces.Hers, true, SkinLight.On);
+        rig.Draft = rig.World.Current;
+        rig.KeepsDraft = true;
+        rig.Live.Step();
+        rig.Deliver();
+        var tab = rig.OpenBarber();
+        rig.Deliver();
+        Assert.Equal((true, true, false), (rig.Shown.Ready, rig.Shown.FaceKept, rig.Shown.Unsaved));
+        tab.PickFace(3);
+        tab.SlideFace(FaceBook.Find("earPoint"), 65);
+        Assert.True(rig.Shown.Unsaved);
+        tab.Keep();
+        rig.Deliver();
+        int[] wanted = [.. FacePicks.Embedded.For(BodyType.Female)[3].Values];
+        wanted[FaceBook.Find("earPoint")] = 65;
+        Assert.Equal((false, ""), (rig.Shown.Unsaved, rig.Shown.Note));
+        Assert.Equal(wanted, rig.Shown.Face);
+        Assert.Equal(wanted, FaceBook.Values(rig.World.Current!.Shape));
+        tab.Close(false, Guid.Empty);
+        rig.Live.Closed();
+        rig.OpenBarber();
+        rig.Deliver();
+        Assert.Equal(wanted, rig.Shown.Face);
+        rig.Live.Dispose();
+    }
+
+    /// <summary>1.1.0 and 1.1.1 without the face refuse a request with a name they don't know, whole.</summary>
+    [Fact]
+    public void A_server_from_before_the_face_is_sent_nothing_of_it_and_keeps_all_else()
+    {
+        var rig = new Rig(_dir, face: Faces.Ours) { NoFace = true };
+        var mine = Face(("noseLength", 30), ("jawWidth", -20));
+        rig.World.Current = Faces.Ours.Put(Faces.Hers, true, SkinLight.On) with { Shape = FaceBook.With(BodyShape.Normal, mine) };
+        rig.Draft = rig.World.Current;
+        rig.KeepsDraft = true;
+        rig.Live.Step();
+        rig.Deliver();
+        var tab = rig.OpenBarber();
+        rig.Deliver();
+        Assert.Equal((true, true, false), (rig.Shown.Ready, rig.Shown.LowerKept, rig.Shown.FaceKept));
+        tab.SlideFace(FaceBook.Find("noseLength"), 90);
+        tab.PickFace(3);
+        Assert.False(rig.Shown.Unsaved);
+        tab.SlideContour(ContourBook.HipWidth, 40);
+        tab.Keep();
+        rig.Deliver();
+        Assert.Equal((false, "", 40), (rig.Shown.Unsaved, rig.Shown.Note, rig.Shown.Contours[ContourBook.HipWidth]));
+        Assert.Equal(28, rig.Client.Wears.Single().Values!.Count);
+        Assert.Equal(mine, FaceBook.Values(rig.World.Current!.Shape));                 // what the character has of a face stays
+        Assert.Equal(mine, FaceBook.Values(rig.Draft!.Shape));
+        Assert.Empty(rig.Client.Warnings);
+        tab.Close(false, Guid.Empty);
+        rig.Live.Closed();
+
+        // the next server is a new one
+        rig.Client.World = 2;
+        rig.NoFace = false;
+        rig.Live.Step();
+        rig.Deliver();
+        rig.OpenBarber();
+        rig.Deliver();
+        Assert.True(rig.Shown.FaceKept);
+        Assert.Equal(mine, rig.Shown.Face);
         rig.Live.Dispose();
     }
 
@@ -253,16 +410,27 @@ public sealed class GuestTests : IDisposable
         public readonly FakeClient Client;
         public readonly LiveEditorGame Live;
         public TabState Shown { get; private set; } = null!;
+        /// <summary>The server is one that doesn't know the last two bits, and so neither the five names nor the face's.</summary>
+        public bool Old;
+        /// <summary>The server knows all but the face.</summary>
+        public bool NoFace;
+        private uint Seen(uint request) => request & ~((Old ? Limits.KnowsLower : 0) | (Old || NoFace ? Limits.KnowsFace : 0));
 
-        public Rig(string dir, uint world = 1, Guid? character = null, NewBody? body = null, NewFace? face = null)
+        public Rig(string dir, uint world = 1, Guid? character = null, NewBody? body = null, NewFace? face = null, bool old = false)
         {
+            Old = old;
             World = new FakeWorld(character ?? Guid.NewGuid());
             NewBody = body ?? new NewBody(() => [(BodyPartSlot.Chest, Chest, SkinLight.On)]);
             NewFace = face ?? Faces.None;
             Server = new ServerPart(Book, NewBody, NewFace, () => _settings, World);
             Client = new FakeClient(world, Player,
-                ask => _inbox.Enqueue(Server.Answer(ask, Player)),
-                wear => _inbox.Enqueue(Server.Answer(wear, Player)),
+                ask => _inbox.Enqueue(Server.Answer(ask with { Request = Seen(ask.Request) }, Player) with { Request = ask.Request }),
+                wear =>
+                {
+                    if (Old && wear.Values is not null) Assert.DoesNotContain(wear.Values, v => ContourBook.FindWire(v.Part) is >= 0 and var i && ContourBook.Parts[i].Since111);
+                    if ((Old || NoFace) && wear.Values is not null) Assert.DoesNotContain(wear.Values, v => FaceBook.FindWire(v.Part) >= 0);
+                    _inbox.Enqueue(Server.Answer(wear with { Request = Seen(wear.Request) }, Player) with { Request = wear.Request });
+                },
                 (_, slot) => World.Current?.Part(slot));
             Live = new LiveEditorGame(Book, Server, Client, dir);
         }
@@ -286,7 +454,7 @@ public sealed class GuestTests : IDisposable
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => KeepsDraft && where != Where.Closed;
         public bool Ask(Where where, Action<Known> answer) => Live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, int[]? face, Choice choice, Action<Known> answer) => Live.Wear(where, values, contours, face, choice, answer);
         public void Remember(Guid character, Choice choice) => Live.Remember(character, choice);
         public NewBody NewBody { get; }
         public NewFace NewFace { get; }
@@ -305,6 +473,7 @@ public sealed class GuestTests : IDisposable
         public bool ReachesServer => true;
         public long Now { get; set; } = 10_000;
         public List<Ask> Asks { get; } = [];
+        public List<Wear> Wears { get; } = [];
         public List<string> Warnings { get; } = [];
 
         public bool Send(Ask ask)
@@ -316,6 +485,7 @@ public sealed class GuestTests : IDisposable
 
         public bool Send(Wear wear)
         {
+            Wears.Add(wear);
             onWear(wear);
             return true;
         }
@@ -341,6 +511,8 @@ public sealed class GuestTests : IDisposable
         public bool? Body(CharacterKey key) => Switch;
         public bool? Face(CharacterKey key) => FaceSwitch;
         public SkinLight? Light(CharacterKey key) => Skin;
+        public bool? Wraps;
+        public bool? Bandages(CharacterKey key) => Wraps;
 
         public void Record(CharacterKey key, Choice choice)
         {
@@ -348,6 +520,7 @@ public sealed class GuestTests : IDisposable
             Switch = choice.NewBody ?? Switch;
             FaceSwitch = choice.NewFace ?? FaceSwitch;
             Skin = choice.Light ?? Skin;
+            Wraps = choice.Bandages ?? Wraps;
         }
 
         public bool Set(EntityId player, CharacterLook look)

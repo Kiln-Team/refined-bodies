@@ -615,7 +615,7 @@ public sealed class ServerTests
         Assert.False(gate.Admit(300));
     }
 
-    private sealed class World : IFigureWorld
+    internal sealed class World : IFigureWorld
     {
         public CharacterKey Key = new(1, Guid.NewGuid());
         public CharacterLook? Current = new();
@@ -632,12 +632,15 @@ public sealed class ServerTests
         public bool? Face(CharacterKey key) => FaceSwitch;
         public SkinLight? Skin;
         public SkinLight? Light(CharacterKey key) => Skin;
+        public bool? Wraps;
+        public bool? Bandages(CharacterKey key) => Wraps;
         public void Record(CharacterKey key, Choice choice)
         {
             if (choice.Figure) Marked[key] = OldFigures.Embedded.Count;
             Switch = choice.NewBody ?? Switch;
             FaceSwitch = choice.NewFace ?? FaceSwitch;
             Skin = choice.Light ?? Skin;
+            Wraps = choice.Bandages ?? Wraps;
         }
         public bool Set(EntityId player, CharacterLook look)
         {

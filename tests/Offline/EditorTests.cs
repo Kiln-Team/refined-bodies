@@ -45,7 +45,7 @@ public sealed class EditorTests
         var game = new Game { Character = Book.With(BodyShape.Normal, With((Waist, -40))) };
         var tab = game.Open((Where)where);
         game.Answer();
-        tab.Turn(2);
+        tab.TurnBuild(2);
         tab.Close(applied: true, Guid.Empty);
         Assert.Empty(game.Drafts);
         Assert.Empty(game.Worn);
@@ -317,7 +317,7 @@ public sealed class EditorTests
         var tab = game.Open((Where)where);
         game.Answer();
         tab.Follow();
-        tab.Turn(1);
+        tab.TurnBuild(1);
         Assert.Equal(0, game.Previews);
 
         tab.Switch(false, false);                           // off: the game's own parts lie over ours
@@ -480,7 +480,7 @@ public sealed class EditorTests
         game.Draft = Faces.Hers;
         tab.Open((Where)where, new());
         game.Draft = Faces.His;
-        tab.Turn(1);
+        tab.TurnBuild(1);
         game.Answer();
         if (keeps)
         {
@@ -1119,7 +1119,7 @@ public sealed class EditorTests
             Assert.Equal(25, Assert.Single(visit2).Values[Waist]);
 
             // Earlier write: Close(applied) sends Wear, then a new visit starts Ask before Wear's reply arrives.
-            Assert.True(editor.Wear(Where.Server, With((Waist, -20)), null, new Choice(true, null, null), _ => { }));
+            Assert.True(editor.Wear(Where.Server, With((Waist, -20)), null, null, new Choice(true, null, null), _ => { }));
             var staleWrite = link.TakeLast();
             editor.Closed();
             world.Current = new() { Shape = Book.With(BodyShape.Normal, With((Waist, 15))) };
@@ -1133,7 +1133,7 @@ public sealed class EditorTests
 
             // Timed-out Keep write: late reply after the 5 s timeout never completes a later read.
             var keepReplies = new List<Known>();
-            Assert.True(editor.Wear(Where.Server, With((Waist, -10)), null, new Choice(true, null, null), keepReplies.Add));
+            Assert.True(editor.Wear(Where.Server, With((Waist, -10)), null, null, new Choice(true, null, null), keepReplies.Add));
             var timedOutWrite = link.TakeLast();
             link.Now += 5000;
             editor.Step();
@@ -1330,7 +1330,7 @@ public sealed class EditorTests
         public bool SetDraft(CharacterLook look) { Draft = look; return true; }
         public bool KilnKeepsDraft(Where where) => where != Where.Closed;
         public bool Ask(Where where, Action<Known> answer) => live.Ask(where, answer);
-        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer) => live.Wear(where, values, contours, choice, answer);
+        public bool Wear(Where where, int[]? values, int[]? contours, int[]? face, Choice choice, Action<Known> answer) => live.Wear(where, values, contours, face, choice, answer);
         public void Remember(Guid character, Choice choice) => live.Remember(character, choice);
         public NewBody NewBody => newBody;
         public NewFace NewFace => newFace;
@@ -1700,6 +1700,7 @@ public sealed class EditorTests
         private readonly Dictionary<CharacterKey, int> _figures = [];
         private readonly Dictionary<CharacterKey, bool> _bodies = [];
         private readonly Dictionary<CharacterKey, bool> _faces = [];
+        private readonly Dictionary<CharacterKey, bool> _bandages = [];
         private readonly Dictionary<CharacterKey, SkinLight> _lights = [];
 
         public CharacterKey Who(EntityId player) => Key;
@@ -1709,12 +1710,14 @@ public sealed class EditorTests
         public bool? Body(CharacterKey key) => _bodies.TryGetValue(key, out var on) ? on : null;
         public bool? Face(CharacterKey key) => _faces.TryGetValue(key, out var on) ? on : null;
         public SkinLight? Light(CharacterKey key) => _lights.TryGetValue(key, out var l) ? l : null;
+        public bool? Bandages(CharacterKey key) => _bandages.TryGetValue(key, out var on) ? on : null;
         public void Record(CharacterKey key, Choice choice)
         {
             if (choice.Figure) _figures[key] = OldFigures.Embedded.Count;
             if (choice.NewBody is { } body) _bodies[key] = body;
             if (choice.NewFace is { } face) _faces[key] = face;
             if (choice.Light is { } light) _lights[key] = light;
+            if (choice.Bandages is { } bandages) _bandages[key] = bandages;
         }
     }
 
@@ -1730,11 +1733,12 @@ public sealed class EditorTests
         private readonly Queue<Action> _answers = [];
 
         public BodyShape Character = BodyShape.Normal;
-        public bool KilnKeepsServerDrafts, Answers = true;
+        public bool KilnKeepsServerDrafts, Answers = true, KnowsLower = true, KnowsFace = true;
         public string Refuses = "";
         public List<CharacterLook> Drafts = [];
         public List<(int[] Values, bool? NewBody)> Worn = [];
         public List<int[]> WornContours = [];
+        public List<int[]> WornFaces = [];
         public List<(Guid, Choice)> Remembered = [];
         public List<Choice> Marks = [];
 
@@ -1744,7 +1748,10 @@ public sealed class EditorTests
         public NewFace NewFace { get; init; } = Faces.None;
         public ServerSettings Defaults = new();
         public bool WearsNewFace, WearsNewBody;
+        public bool? WearsBandages = true;
         public bool FigureShows { get; init; } = true;
+        public int Bounce { get; set; } = 100;
+        public void SetBounce(int percent) => Bounce = percent;
         public Dictionary<BodyPartSlot, LookItemRef> OnTheCharacter = [];
         public CharacterLook? Previewed { get; private set; }
         public int Previews { get; private set; }
@@ -1783,14 +1790,16 @@ public sealed class EditorTests
         public bool Ask(Where where, Action<Known> answer)
         {
             if (Answers) _answers.Enqueue(() => answer(new Known(Book.Values(Character), WearsNewBody, WearsNewFace, where == Where.Server ? null : Character, Refuses,
-                Contours: ContourBook.Values(Character))));
+                Contours: KnowsLower ? ContourBook.Values(Character) : ContourBook.Filled(ContourBook.Values(Character), ContourBook.Zero()), Bandages: WearsBandages, LowerKept: KnowsLower,
+                Face: KnowsFace ? FaceBook.Values(Character) : null)));
             return Answers;
         }
 
-        public bool Wear(Where where, int[]? values, int[]? contours, Choice choice, Action<Known> answer)
+        public bool Wear(Where where, int[]? values, int[]? contours, int[]? face, Choice choice, Action<Known> answer)
         {
             Marks.Add(choice);
             WearsNewFace = choice.NewFace ?? WearsNewFace;
+            WearsBandages = choice.Bandages ?? WearsBandages;
             if (values is not null)
             {
                 Worn.Add(([.. values], choice.NewBody));
@@ -1800,6 +1809,11 @@ public sealed class EditorTests
             {
                 WornContours.Add([.. contours]);
                 if (Refuses.Length == 0) Character = ContourBook.With(Character, contours, _ => []);
+            }
+            if (face is not null)
+            {
+                WornFaces.Add([.. face]);
+                if (Refuses.Length == 0 && KnowsFace) Character = FaceBook.With(Character, face);
             }
             return Ask(where, answer);
         }

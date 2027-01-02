@@ -27,11 +27,11 @@ public sealed class ModTests
         var off = new ServerSettings { NewBodyForEverybody = false, NewFaceForEverybody = false };
         var on = new ServerSettings { NewBodyForEverybody = true, NewFaceForEverybody = true };
         var creator = new Choice(false, true, false, SkinLight.Strong);
-        Assert.Equal((false, true, SkinLight.Off), RefinedBodiesMod.Displayed(false, true, SkinLight.Off, creator, off));
-        Assert.Equal((true, false, SkinLight.Strong), RefinedBodiesMod.Displayed(null, null, null, creator, on));
-        Assert.Equal((true, false, SkinLight.Strong), RefinedBodiesMod.Displayed(null, null, null, creator, off));
-        Assert.Equal((true, true, SkinLight.On), RefinedBodiesMod.Displayed(null, null, null, Choice.None, on));
-        Assert.Equal((false, false, SkinLight.On), RefinedBodiesMod.Displayed(null, null, null, null, off));
+        Assert.Equal((false, true, SkinLight.Off, true), RefinedBodiesMod.Displayed(false, true, SkinLight.Off, null, creator, off));
+        Assert.Equal((true, false, SkinLight.Strong, true), RefinedBodiesMod.Displayed(null, null, null, null, creator, on));
+        Assert.Equal((true, false, SkinLight.Strong, true), RefinedBodiesMod.Displayed(null, null, null, null, creator, off));
+        Assert.Equal((true, true, SkinLight.On, true), RefinedBodiesMod.Displayed(null, null, null, null, Choice.None, on));
+        Assert.Equal((false, false, SkinLight.On, true), RefinedBodiesMod.Displayed(null, null, null, null, null, off));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ModTests
         var hostStrong = RefinedBodiesMod.LocalWarnings(host, strong, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why).ToArray();
         Assert.Equal([
             $"It is kept, but not drawn here: {Capabilities.Why("vfx.subsurface")}",
-            "The Figure tab isn't available on this build.",
+            "The tabs in the barber aren't available on this build.",
             $"It is kept, but not drawn here: {Capabilities.Why(CharacterBody.ProportionsCapability)}",
         ], hostStrong);
 
@@ -66,7 +66,7 @@ public sealed class ModTests
 
         var hostOff = RefinedBodiesMod.LocalWarnings(host, lightOff, isClient: true, isHosting: true, host, NoTabs, RefinedBodiesMod.Lacks, Capabilities.Why).ToArray();
         Assert.Equal([
-            "The Figure tab isn't available on this build.",
+            "The tabs in the barber aren't available on this build.",
             $"It is kept, but not drawn here: {Capabilities.Why(CharacterBody.ProportionsCapability)}",
         ], hostOff);
 
