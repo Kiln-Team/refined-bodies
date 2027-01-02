@@ -71,7 +71,25 @@ The films and pictures on this page were rendered using game and mod assets. The
 
 ## Your figure, your choice
 
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="https://dl.frostdev.io/kiln/refined-bodies/55ecfb7921/face-sliders.gif" width="100%" alt="Live Face Sculpting sliders morphing cheekbones, lips, eyes, nose, and pointed ears.">
+<br><b>Live Face Sculpting.</b> 34 sliders across brow, eyes, nose, cheeks, lips, jaw, chin, and ears, with 6 presets per sex.
+</td>
+<td width="50%" valign="top">
+<img src="https://dl.frostdev.io/kiln/refined-bodies/55ecfb7921/body-sliders.gif" width="100%" alt="Live Build and Sculpt sliders morphing torso proportions, six lower-body sliders, and bust.">
+<br><b>Build &amp; Sculpt sliders.</b> 15 proportion sliders, Bust &amp; Motion, and six lower-body sliders (glute size, lift, separation, roundness, glute–thigh curve, and hip width).
+</td>
+</tr>
+</table>
+
 Open the reworked 4-tab editor in the character creator or at the barber: **Body**, **Tune**, **Sculpt**, and **Face**. Pick one of six figures and dial in 15 proportion sliders, **Bust & Motion** (breast size, lift, spacing, bounce %), six **Glutes & Hips** sliders (glute size, lift, separation, roundness, glute–thigh curve, hip width), or **34 live Face Sculpting sliders** with presets and close-up cameras. Smart armor anti-clipping (`/figure armorfit auto|off`) automatically tucks soft tissue under incompatible chest and leg armor while leaving tailored add-on armor sets at full shape. **Detail** puts on the new body and face, only one of them, or the game's own.
+
+### Companion add-ons
+
+- **[Vanity Collection (`1.0.0`, 18+)](https://kiln.nexus/mods/refined-bodies-vanity):** 21 complete 5-piece cosmetic sets (105 pieces) with live `1.1.1` slider adaptation and 250 simulated cloth strands — also available in Optional Files on [Nexus Mods](https://www.nexusmods.com/enshrouded/mods/592).
+- **[Nude Add-on (`1.1.1`, 18+)](https://kiln.nexus/mods/refined-bodies-nude):** optional bare female and male 4K bodies synced to all `1.1.1` sliders — also available in Optional Files on [Nexus Mods](https://www.nexusmods.com/enshrouded/mods/592).
 
 ![The six figures: Original, Refined, Slender, Athletic, Strong and Sturdy](docs/media/figures.jpg)
 
